@@ -752,6 +752,7 @@ $this->_template->assign('savedPipelineFilter', $savedPipelineFilter);
             'evaluationStages',
             $evalTemplate->getFullTemplate((int) $jobOrderID)
         );
+        
 $this->_template->display('./modules/joborders/Show.tpl');
 }
 
