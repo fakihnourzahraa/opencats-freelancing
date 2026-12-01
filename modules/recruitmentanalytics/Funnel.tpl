@@ -1,5 +1,5 @@
 <?php /* Recruitment Analytics Funnel (Chart.js version) */ ?>
-<?php TemplateUtility::printHeader('Recruitment Analytics', array('js/chartjs/chart.umd.min.js', 'js/charts.js')); ?>
+<?php TemplateUtility::printHeader('Recruitment Analytics', array('js/chartjs/chart.umd.min.js', 'js/charts.js', 'js/recruitmentAnalyticsCharts.js')); ?>
 <?php TemplateUtility::printHeaderBlock(); ?>
 <?php TemplateUtility::printTabs($this->active); ?>
 <?php TemplateUtility::printQuickSearch(); ?>

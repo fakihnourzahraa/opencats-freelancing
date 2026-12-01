@@ -120,6 +120,9 @@ class RecruitmentAnalyticsUI extends UserInterface
             'Candidates who reached each interview stage. Percentages compare each stage with the one before it.'
         );
 
+        /* Read by js/recruitmentAnalyticsCharts.js: bold "count (percent%)" on each bar. */
+        $chart['valueLabels'] = true;
+
         $chart['percentageLabel'] = 'of previous stage';
         $chart['percentages'] = array();
 
@@ -167,6 +170,9 @@ class RecruitmentAnalyticsUI extends UserInterface
             'title' => 'Average Days in Stage',
             'description' => 'Average number of days candidates spent in each interview stage.',
             'horizontal' => true,
+            /* Read by js/recruitmentAnalyticsCharts.js: bold days, 1 decimal, on each bar. */
+            'valueLabels' => true,
+            'valueDecimals' => 1,
             'labels' => array_values($labels),
             'datasets' => array(array('label' => 'Average days', 'data' => array_values($values)))
         );
