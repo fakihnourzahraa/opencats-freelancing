@@ -4,6 +4,8 @@
 <?php TemplateUtility::printHeaderBlock(); ?>
 <?php TemplateUtility::printTabs($this->active); ?>
 
+<main id="main" class="container-fluid py-2">
+    <div id="contents">
 <script type="text/javascript">
     var CSRF_Token = <?php echo json_encode($_SESSION['CATS']->getCSRFToken()); ?>;
     var CATS_IndexName = <?php echo json_encode(CATSUtility::getIndexName()); ?>;
@@ -1115,5 +1117,9 @@
 
     </div>
 </div>
+
+    </div>
+</main>
+
 
 <?php TemplateUtility::printFooter(); ?>
