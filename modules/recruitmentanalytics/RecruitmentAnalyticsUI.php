@@ -3,7 +3,7 @@
  * RecruitmentAnalyticsUI.php
  * Added for IBC. Ported to the Chart.js version of OpenCATS:
  * charts are built here and rendered inline with Charts::render(),
- * instead of being drawn as Artichow images by the graphs module.
+ * instead of being drawn as  images by the graphs module.
  */
 
 include_once(LEGACY_ROOT . '/lib/RecruitmentAnalytics.php');
@@ -91,7 +91,7 @@ class RecruitmentAnalyticsUI extends UserInterface
     /**
      * Stage counts for the funnel chart. Each bar also carries its
      * percentage of the previous stage (first stage = 100%), shown in the
-     * tooltip and the values table, as the Artichow funnel label did.
+     * tooltip and the values table, as the funnel label did.
      */
     private function buildFunnelChart($recruitmentAnalytics, $filterString)
     {
