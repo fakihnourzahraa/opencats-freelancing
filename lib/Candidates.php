@@ -2037,7 +2037,7 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerWidth'   => 210,
                                      'filter'         => 'candidate.key_skills'),
 
-            'Recent Status' => array('select'  => '(
+            'Status' => array('select'  => '(
                                                     SELECT
                                                         CONCAT(
                                                             \'<a href="'.CATSUtility::getIndexName().'?m=joborders&amp;a=show&amp;jobOrderID=\',
@@ -2071,7 +2071,7 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerWidth'   => 140,
                                      'exportable' => false,
                                      'filterHaving'  => 'lastStatus',
-                                     'filterTypes'   => '=~'),
+                                     'filterTypes'   => '=in=~'),
 
             'Recent Status (Extended)' => array('select'  => '(
                                                     SELECT
@@ -2114,7 +2114,8 @@ class CandidatesDataGrid extends DataGrid
                                      'sortableColumn'    => 'source',
                                      'pagerWidth'   => 140,
                                      'alphaNavigation' => true,
-                                     'filter'         => '=in=='),
+                                     'filter'         => '=in==',
+                                    'filterTypes'     => '=in=='),
 
             'Available' =>     array('select'   => 'DATE_FORMAT(candidate.date_available, \'%m-%d-%y\') AS dateAvailable',
                                      'sortableColumn'     => 'dateAvailable',
@@ -2160,14 +2161,18 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerRender'      => 'return $rsData[\'dateCreated\'];',
                                      'sortableColumn'     => 'dateCreatedSort',
                                      'pagerWidth'    => 60,
-                                     'filterHaving' => 'DATE_FORMAT(candidate.date_created, \'%m-%d-%y\')'),
+                                     'filterHaving' => 'DATE_FORMAT(candidate.date_created, \'%m-%d-%y\')',
+                                      'filter'      => 'candidate.date_created',
+                                     'filterTypes'  => '=d>=d<=='),
 
-            'Modified' =>      array('select'   => 'DATE_FORMAT(candidate.date_modified, \'%m-%d-%y\') AS dateModified',
+            'Modified' =>      array('select'   => 'DATE_FORMAT(candidate.date_modified, \'%m-%d-%y\') AS dateModified, candidate.date_modified AS dateModifiedSort',
                                      'pagerRender'      => 'return $rsData[\'dateModified\'];',
                                      'sortableColumn'     => 'dateModifiedSort',
                                      'pagerWidth'    => 60,
                                      'pagerOptional' => false,
-                                     'filterHaving' => 'DATE_FORMAT(candidate.date_modified, \'%m-%d-%y\')'),
+                                     'filterHaving' => 'DATE_FORMAT(candidate.date_modified, \'%m-%d-%y\')',
+                                     'filter'         => 'candidate.date_modified',
+                                     'filterTypes'  => '=d>=d<=='),
 
             /* This one only works when called from the saved list view.  Thats why it is not optional, filterable, or exportable.
              * FIXME:  Somehow make this defined in the associated savedListDataGrid class child.
@@ -2178,8 +2183,9 @@ class CandidatesDataGrid extends DataGrid
                                      'sortableColumn'     => 'dateAddedToListSort',
                                      'pagerWidth'    => 60,
                                      'pagerOptional' => false,
-                                     'filterable' => false,
-                                     'exportable' => false),
+                                     'filterable' => true,
+                                     'exportable' => false,
+                                    'filterTypes'  => '=d>=d<=='),
 
             'OwnerID' =>       array('select'    => '',
                                      'filter'    => 'candidate.owner',

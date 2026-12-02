@@ -331,10 +331,7 @@ filter.DefaultFilter.prototype.render = function() {
             valueArea.appendChild(toInput);
             if (filterDateRangeRegistry[col]) {
                 var ph;
-                if (typeof isDateDMY !== 'undefined' && isDateDMY)
-                    ph = "dd-mm-yy";
-                else
-                    ph = "mm-dd-yy";
+                ph = filterDatePlaceholder();
                 fromInput.placeholder = ph;
                 toInput.placeholder   = ph;
             }
@@ -574,10 +571,7 @@ filter.DateRangeFilter.prototype.render = function() {
     filterDiv.appendChild(operatorSelect);
 
     var ph;
-    if (typeof isDateDMY !== 'undefined' && isDateDMY)
-        ph = "dd-mm-yy";
-    else
-        ph = "mm-dd-yy";
+                    ph = filterDatePlaceholder();
 
     var singleInput = this.createElement("input", {
         id: this.filterAreaID + this.filterCounter + "value",
@@ -779,6 +773,11 @@ selectColumn.addEventListener("change", function() {
     filterDiv.style.float = "left";
     return filterDiv;
 };
+
+function filterDatePlaceholder() {
+    var f = (typeof window.CATSUserDateFormat !== 'undefined') ? window.CATSUserDateFormat : 'MM-DD-YY';
+    return f.toLowerCase();   // "dd-mm-yy", "mm-dd-yy" or "yyyy-mm-dd"
+}
 
 function applyRangeFilter(filterAreaID, filterCounter, instanceName, columnName) {
     var op        = document.getElementById(filterAreaID + filterCounter + "operator").value;

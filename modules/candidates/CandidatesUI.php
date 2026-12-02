@@ -684,6 +684,15 @@ case 'evaluate':
                 'label' => $s['optionLabel'],
             );
         }
+        $db = DatabaseConnection::getInstance();
+$statusRS = $db->getAllAssoc(
+    'SELECT short_description FROM candidate_joborder_status ORDER BY candidate_joborder_status_id'
+);
+$statusOptions = array();
+foreach ($statusRS as $s) {
+    $statusOptions[] = array('value' => $s['short_description'], 'label' => $s['short_description']);
+}
+$this->_template->assign('statusOptions', $statusOptions);
         $this->_template->assign('pipelineStatusesIsIn', $pipelineStatusesIsIn);
         $this->_template->assign('pipelineSourcesIsIn', array());
         if (!eval(Hooks::get('CANDIDATE_LIST_BY_VIEW'))) return;

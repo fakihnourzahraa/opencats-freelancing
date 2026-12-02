@@ -891,6 +891,8 @@ class DataGrid
      */
     public function drawShowFilterControl()
     {
+          echo '<script>window.CATSUserDateFormat = ',
+         json_encode($_SESSION['CATS']->isDateDMY() ? 'DD-MM-YY' : 'MM-DD-YY'), ';</script>';
         $md5InstanceName = md5($this->_instanceName);
 
         echo '<button type="button"',
@@ -919,6 +921,7 @@ class DataGrid
      */
     public function drawFilterArea()
     {
+        
         $md5InstanceName = md5($this->_instanceName);
 
         $filterableColumns = array_keys($this->_classColumns);
@@ -1100,6 +1103,7 @@ $counterFilters = 0;
                     json_encode($data['filterIsInOptions']) . '; }';
             }
         }
+        
         echo '</script>';
 
         $template = new Template();
