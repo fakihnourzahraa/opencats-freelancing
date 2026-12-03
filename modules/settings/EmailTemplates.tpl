@@ -2,6 +2,36 @@
 <?php TemplateUtility::printHeaderBlock(); ?>
 <?php TemplateUtility::printTabs($this->active, $this->subActive); ?>
     <?php TemplateUtility::printQuickSearch(); ?>
+<?php
+    /* Per-status templates are stored with their tag as the title
+       (e.g. EMAIL_TEMPLATE_STATUSCHANGE_250). Show the status name instead. */
+    $statusNames = array();
+    $statusRows = DatabaseConnection::getInstance()->getAllAssoc(
+        "SELECT candidate_joborder_status_id AS statusID, short_description AS status
+         FROM candidate_joborder_status"
+    );
+    if (is_array($statusRows))
+    {
+        foreach ($statusRows as $statusRow)
+        {
+            $statusNames[(int) $statusRow['statusID']] = $statusRow['status'];
+        }
+    }
+
+    if (!function_exists('emailTemplateDisplayTitle'))
+    {
+        function emailTemplateDisplayTitle($data, $statusNames)
+        {
+            if (preg_match('/^EMAIL_TEMPLATE_STATUSCHANGE_(\d+)$/', $data['emailTemplateTag'], $m))
+            {
+                $id = (int) $m[1];
+                $name = isset($statusNames[$id]) ? $statusNames[$id] : ('Status ' . $id);
+                return 'Status Changed: ' . $name . ' (Sent to Candidate)';
+            }
+            return $data['emailTemplateTitle'];
+        }
+    }
+?>
 <main id="main" class="container-fluid py-2">
 
         <div id="contents">
@@ -87,13 +117,13 @@
                                     <span id="selectorSpan">
                                         <select id="titleSelect" onclick="showTemplate(this.value);" class="form-select form-select-sm">
                                             <?php foreach ($this->emailTemplatesRS as $data): ?>
-                                                <option value="<?php echo($data['emailTemplateID']); ?>"><?php echo($data['emailTemplateTitle']); ?></option>
+                                                <option value="<?php echo($data['emailTemplateID']); ?>"><?php echo(htmlspecialchars(emailTemplateDisplayTitle($data, $statusNames))); ?></option>
                                             <?php endforeach; ?>
                                         </select>
                                     </span>
                                     <?php foreach ($this->emailTemplatesRS as $data): ?>
                                         <span id="templateTitleSpan<?php echo($data['emailTemplateID']); ?>" style="display:none; border:1px solid #000000; background-color:#ffffff; padding:5px;">
-                                            Editing: <?php echo($data['emailTemplateTitle']); ?>
+                                            Editing: <?php echo(htmlspecialchars(emailTemplateDisplayTitle($data, $statusNames))); ?>
                                         </span>
                                     <?php endforeach; ?>
                                     <!--&nbsp;&nbsp;&nbsp;&nbsp;

@@ -29,7 +29,7 @@
                     <div class="fs-4 fw-bold">
                         <?php echo($this->overallAcceptanceRate['rate'] !== null ? number_format($this->overallAcceptanceRate['rate'], 1) . '%' : 'NA'); ?>
                     </div>
-                    <div class="small text-body-secondary">
+                    <div class="small   `text-body-secondary">
                         Overall Acceptance Rate
                         (<?php echo((int) $this->overallAcceptanceRate['placedCount']); ?> placed of
                         <?php echo((int) $this->overallAcceptanceRate['candidatesCount']); ?> pipeline entries)
@@ -250,6 +250,35 @@
                         }
 
                         updateHidden();
+                    })();
+/* Half-filled date ranges: leave both dates out of the URL */
+                    (function () {
+                        var form = document.getElementById('dateAvailableFrom').form;
+                        var pairs = [
+                            ['dateAvailableFrom', 'dateAvailableTo'],
+                            ['dateModifiedFrom',  'dateModifiedTo']
+                        ];
+
+                        form.addEventListener('submit', function () {
+                            pairs.forEach(function (p) {
+                                var f = document.getElementById(p[0]);
+                                var t = document.getElementById(p[1]);
+                                if (!f.value || !t.value) {
+                                    f.value = '';
+                                    t.value = '';
+                                    f.disabled = true;   // disabled fields aren't sent in the URL
+                                    t.disabled = true;
+                                }
+                            });
+                        });
+
+                        // Re-enable the fields if the user comes back with the Back button
+                        window.addEventListener('pageshow', function () {
+                            pairs.forEach(function (p) {
+                                document.getElementById(p[0]).disabled = false;
+                                document.getElementById(p[1]).disabled = false;
+                            });
+                        });
                     })();
                     </script>
                 </form>

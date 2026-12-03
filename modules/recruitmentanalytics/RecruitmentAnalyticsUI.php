@@ -116,8 +116,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         $chart = Charts::comparison(
             'Recruitment Funnel',
             $labels,
-            $values,
-            'Candidates who reached each interview stage. Percentages compare each stage with the one before it.'
+            $values
         );
 
         /* Read by js/recruitmentAnalyticsCharts.js: bold "count (percent%)" on each bar. */
@@ -168,7 +167,7 @@ class RecruitmentAnalyticsUI extends UserInterface
 
         return array(
             'title' => 'Average Days in Stage',
-            'description' => 'Average number of days candidates spent in each interview stage.',
+            'description' => '',
             'horizontal' => true,
             /* Read by js/recruitmentAnalyticsCharts.js: bold days, 1 decimal, on each bar. */
             'valueLabels' => true,
