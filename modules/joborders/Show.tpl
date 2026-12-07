@@ -400,7 +400,7 @@ document.addEventListener('click', pipelineColumnBox_close);
                                 <div class="col-sm-4 fw-semibold small">
                                     Evaluation Template:
                                     <?php if ($this->getUserAccessLevel('joborders.edit') >= ACCESS_LEVEL_EDIT): ?>
-                                    <br><a href="<?php echo Template::escapeUrl(CATSUtility::getIndexName() . '?m=settings&a=customizeEvaluationTemplate&jobOrderID=' . $this->jobOrderID); ?>">[Edit]</a>
+                                    <br><a href="<?php echo Template::escapeUrl(CATSUtility::getIndexName() . '?m=settings&a=customizeEvaluationTemplate&jobOrderID=' . $this->jobOrderID); ?>">[Customize]</a>
                                     <?php endif; ?>
                                 </div>
                                 <div class="col-sm-8">
