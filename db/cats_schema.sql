@@ -623,7 +623,6 @@ CREATE TABLE `extra_field` (
 /* Data for the table `extra_field` */
 
 /* Table structure for table `extra_field_settings` */
-
 CREATE TABLE `extra_field_settings` (
   `extra_field_settings_id` INT(11) NOT NULL AUTO_INCREMENT,
   `field_name` VARCHAR(255) COLLATE utf8mb4_unicode_ci,
@@ -633,11 +632,9 @@ CREATE TABLE `extra_field_settings` (
   `extra_field_type` INT(11) NOT NULL DEFAULT '1',
   `extra_field_options` TEXT COLLATE utf8mb4_unicode_ci,
   `position` INT(4) NOT NULL DEFAULT '0',
-  PRIMARY KEY (`extra_field_settings_id`),
   `filter_type` VARCHAR(64) NOT NULL DEFAULT 'default',
   PRIMARY KEY (`extra_field_settings_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 /* Data for the table `extra_field_settings` */
 
 /* Table structure for table `feedback` */
