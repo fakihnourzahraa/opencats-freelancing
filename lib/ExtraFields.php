@@ -499,7 +499,7 @@ class ExtraFields
         if ($success && $field === 'Interview Stage' && $value !== $previousValue
             && isset($_SESSION['CATS']) && $_SESSION['CATS']->isLoggedIn())
         {
-         //   $history = new ExtraFieldHistory($this->_siteID);
+            $history = new ExtraFieldHistory($this->_siteID);
             $history->storeFieldChange($this->_dataItemType, $candidateID, $field, $previousValue, $value);
         }
         return $success;
