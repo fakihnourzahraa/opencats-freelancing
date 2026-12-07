@@ -1100,3 +1100,131 @@ CREATE TABLE `zipcodes` (
 /* Data for the table `zipcodes` */
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+
+/* Table structure for table `evaluation_template` */
+
+CREATE TABLE `evaluation_template` (
+  `template_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `site_id` INT(11) DEFAULT NULL,
+  `job_order_id` INT(11) DEFAULT NULL,
+  PRIMARY KEY (`template_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_stage` */
+
+CREATE TABLE `evaluation_stage` (
+  `stage_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `template_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `stage_name` VARCHAR(255) NOT NULL,
+  `position` INT(11) NOT NULL DEFAULT 0,
+  `weight` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`stage_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_criteria` */
+
+CREATE TABLE `evaluation_criteria` (
+  `criteria_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `stage_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `criteria_name` VARCHAR(255) NOT NULL,
+  `data_type` ENUM('text','date','number','score') NOT NULL DEFAULT 'text',
+  `is_gradeable` TINYINT(1) NOT NULL DEFAULT 0,
+  `position` INT(11) NOT NULL DEFAULT 0,
+  `weight` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  `max_range` DECIMAL(8,2) NOT NULL DEFAULT 5.00,
+  `score_max` DECIMAL(6,2) DEFAULT NULL,
+  PRIMARY KEY (`criteria_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_instance` */
+
+CREATE TABLE `evaluation_instance` (
+  `instance_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `site_id` INT(11) DEFAULT NULL,
+  `candidate_id` INT(11) NOT NULL,
+  `title` VARCHAR(255) NOT NULL DEFAULT '',
+  `date_created` DATETIME DEFAULT NULL,
+  `date_modified` DATETIME DEFAULT NULL,
+  `last_seed_job_order_id` INT(11) DEFAULT NULL,
+  `is_locked` TINYINT(1) NOT NULL DEFAULT 0,
+  `locked_by` INT(11) DEFAULT NULL,
+  `locked_date` DATETIME DEFAULT NULL,
+  `final_opinion` TEXT DEFAULT NULL,
+  PRIMARY KEY (`instance_id`),
+  KEY `idx_candidate` (`site_id`,`candidate_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_instance_stage` */
+
+CREATE TABLE `evaluation_instance_stage` (
+  `instance_stage_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `instance_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `stage_name` VARCHAR(255) NOT NULL,
+  `position` INT(11) NOT NULL DEFAULT 0,
+  `weight` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  PRIMARY KEY (`instance_stage_id`),
+  KEY `idx_instance` (`instance_id`,`position`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_instance_criteria` */
+
+CREATE TABLE `evaluation_instance_criteria` (
+  `instance_criteria_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `instance_stage_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `criteria_name` VARCHAR(255) NOT NULL,
+  `data_type` ENUM('text','date','number','score') NOT NULL DEFAULT 'text',
+  `is_gradeable` TINYINT(1) NOT NULL DEFAULT 0,
+  `position` INT(11) NOT NULL DEFAULT 0,
+  `weight` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+  `max_range` DECIMAL(8,2) NOT NULL DEFAULT 5.00,
+  PRIMARY KEY (`instance_criteria_id`),
+  KEY `idx_stage` (`instance_stage_id`,`position`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_stage_evaluator` */
+
+CREATE TABLE `evaluation_stage_evaluator` (
+  `evaluator_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `instance_stage_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `evaluator_name` VARCHAR(255) NOT NULL,
+  PRIMARY KEY (`evaluator_id`),
+  KEY `idx_stage` (`instance_stage_id`),
+  KEY `idx_name` (`site_id`,`evaluator_name`(191))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `evaluation_criteria_value` */
+
+CREATE TABLE `evaluation_criteria_value` (
+  `value_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `evaluator_id` INT(11) NOT NULL,
+  `instance_criteria_id` INT(11) NOT NULL,
+  `site_id` INT(11) DEFAULT NULL,
+  `value` TEXT DEFAULT NULL,
+  `grade` DECIMAL(8,2) DEFAULT NULL,
+  PRIMARY KEY (`value_id`),
+  UNIQUE KEY `idx_upsert` (`evaluator_id`,`instance_criteria_id`),
+  KEY `idx_criteria` (`instance_criteria_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* Table structure for table `extra_field_history` */
+
+CREATE TABLE `extra_field_history` (
+  `extra_field_history_id` INT(11) NOT NULL AUTO_INCREMENT,
+  `data_item_type` INT(11) DEFAULT NULL,
+  `data_item_id` INT(11) DEFAULT NULL,
+  `the_field` VARCHAR(64) DEFAULT NULL,
+  `previous_value` TEXT DEFAULT NULL,
+  `new_value` TEXT DEFAULT NULL,
+  `description` VARCHAR(192) DEFAULT NULL,
+  `set_date` DATETIME DEFAULT NULL,
+  `entered_by` INT(11) DEFAULT NULL,
+  `site_id` INT(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`extra_field_history_id`),
+  KEY `idx_data_item` (`data_item_id`,`data_item_type`),
+  KEY `idx_the_field` (`the_field`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
