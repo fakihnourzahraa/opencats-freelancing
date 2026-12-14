@@ -44,16 +44,33 @@ class RecruitmentAnalyticsUI extends UserInterface
     private function funnel()
     {
         $jobOrderID = null;
+        $companyID = null;
 
         if ($this->isOptionalIDValid('jobOrderID', $_GET))
         {
             $jobOrderID = (int) $_GET['jobOrderID'];
         }
 
+        if ($this->isOptionalIDValid('companyID', $_GET))
+        {
+            $companyID = (int) $_GET['companyID'];
+        }
+
         /* The new OpenCATS has no site ID on UserInterface. */
         $recruitmentAnalytics = new RecruitmentAnalytics();
 
-        $filterString = $this->buildFilterString();
+        /* The Role list only holds the applied company's job orders. If the
+         * applied Role belongs to another company (Company was changed after
+         * a Role was picked), drop the Role so the results aren't empty. */
+        $filterOptions = $recruitmentAnalytics->getFilterOptions($companyID);
+
+        if ($companyID !== null && $jobOrderID !== null &&
+            !isset($filterOptions['jobOrders'][$jobOrderID]))
+        {
+            $jobOrderID = null;
+        }
+
+        $filterString = $this->buildFilterString($companyID, $jobOrderID);
 
         $funnelChartHTML = Charts::render(
             'recruitment-funnel',
@@ -66,7 +83,6 @@ class RecruitmentAnalyticsUI extends UserInterface
 
         $operationalMetrics = $recruitmentAnalytics->getOperationalMetrics($filterString);
         $applicationsByRole = $recruitmentAnalytics->getApplicationsByRole($filterString);
-        $filterOptions = $recruitmentAnalytics->getFilterOptions();
         $funnelEffectiveness = $recruitmentAnalytics->getFunnelEffectiveness($filterString);
 
         $this->_template->assign('active', $this);
@@ -81,7 +97,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         $this->_template->assign('funnelEffectiveness', $funnelEffectiveness);
         $this->_template->assign('applicationsByRole', $applicationsByRole);
         $this->_template->assign('filterOptions', $filterOptions);
-        $this->_template->assign('selectedFilters', $this->getSelectedFilterValues($jobOrderID));
+        $this->_template->assign('selectedFilters', $this->getSelectedFilterValues($companyID, $jobOrderID));
 
         if (!eval(Hooks::get('RECRUITMENTANALYTICS_FUNNEL'))) return;
 
@@ -187,7 +203,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         return is_array($stages) ? array_values($stages) : array();
     }
 
-    private function buildFilterString()
+    private function buildFilterString($companyID, $jobOrderID)
     {
         $filters = array();
 
@@ -198,9 +214,14 @@ class RecruitmentAnalyticsUI extends UserInterface
             $filters[] = 'owner==' . rawurlencode($owner);
         }
 
-        if ($this->isOptionalIDValid('jobOrderID', $_GET))
+        if ($companyID !== null)
         {
-            $filters[] = 'jobOrder==' . rawurlencode((int) $_GET['jobOrderID']);
+            $filters[] = 'company==' . rawurlencode($companyID);
+        }
+
+        if ($jobOrderID !== null)
+        {
+            $filters[] = 'jobOrder==' . rawurlencode($jobOrderID);
         }
 
         $careerLevel = isset($_GET['careerLevel']) ? trim($_GET['careerLevel']) : '';
@@ -323,10 +344,11 @@ class RecruitmentAnalyticsUI extends UserInterface
         return date('m-d-y', $timestamp);
     }
 
-    private function getSelectedFilterValues($jobOrderID)
+    private function getSelectedFilterValues($companyID, $jobOrderID)
     {
         return array(
             'owner'             => isset($_GET['owner']) ? $_GET['owner'] : '',
+            'companyID'         => $companyID,
             'jobOrderID'        => $jobOrderID,
             'careerLevel'       => isset($_GET['careerLevel']) ? $_GET['careerLevel'] : '',
             'source'            => isset($_GET['source']) ? $_GET['source'] : '',

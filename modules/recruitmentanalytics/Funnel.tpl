@@ -29,7 +29,7 @@
                     <div class="fs-4 fw-bold">
                         <?php echo($this->overallAcceptanceRate['rate'] !== null ? number_format($this->overallAcceptanceRate['rate'], 1) . '%' : 'NA'); ?>
                     </div>
-                    <div class="small   `text-body-secondary">
+                    <div class="small text-body-secondary">
                         Overall Acceptance Rate
                         (<?php echo((int) $this->overallAcceptanceRate['placedCount']); ?> placed of
                         <?php echo((int) $this->overallAcceptanceRate['candidatesCount']); ?> pipeline entries)
@@ -74,6 +74,15 @@
                                 <option value="">All</option>
                                 <?php foreach ($this->filterOptions['owners'] as $owner): ?>
                                 <option value="<?php echo(htmlspecialchars($owner)); ?>"<?php echo($this->selectedFilters['owner'] === $owner ? ' selected="selected"' : ''); ?>><?php echo(htmlspecialchars($owner)); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label small mb-0" for="filterCompany">Company</label>
+                            <select name="companyID" id="filterCompany" class="form-select form-select-sm">
+                                <option value="">All</option>
+                                <?php foreach ($this->filterOptions['companies'] as $companyID => $companyName): ?>
+                                <option value="<?php echo((int) $companyID); ?>"<?php echo(((int) $this->selectedFilters['companyID'] === (int) $companyID) ? ' selected="selected"' : ''); ?>><?php echo(htmlspecialchars($companyName)); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -140,6 +149,38 @@
                     </div>
 
                     <script>
+                    /* Rebuild the Role list as soon as Company changes, so it
+                     * only offers that company's roles. The results still only
+                     * change when Apply Filters is clicked. */
+                    (function () {
+                        var allRoles      = <?php echo(json_encode($this->filterOptions['allJobOrders'])); ?>;
+                        var companySelect = document.getElementById('filterCompany');
+                        var roleSelect    = document.getElementById('filterRole');
+
+                        companySelect.addEventListener('change', function () {
+                            var companyID = companySelect.value;
+                            var previous  = roleSelect.value;
+
+                            roleSelect.innerHTML = '';
+                            var all = document.createElement('option');
+                            all.value = '';
+                            all.textContent = 'All';
+                            roleSelect.appendChild(all);
+
+                            allRoles.forEach(function (role) {
+                                if (companyID !== '' && String(role.companyID) !== companyID) return;
+                                var o = document.createElement('option');
+                                o.value = role.id;
+                                o.textContent = role.title;
+                                roleSelect.appendChild(o);
+                            });
+
+                            /* Keep the chosen role only if it belongs to the new company. */
+                            roleSelect.value = previous;
+                            if (roleSelect.value !== previous) roleSelect.value = '';
+                        });
+                    })();
+
                     (function () {
                         var years    = <?php echo(json_encode(!empty($this->filterOptions['dateModifiedPeriods']['years'])    ? $this->filterOptions['dateModifiedPeriods']['years']    : array())); ?>;
                         var quarters = <?php echo(json_encode(!empty($this->filterOptions['dateModifiedPeriods']['quarters']) ? $this->filterOptions['dateModifiedPeriods']['quarters'] : array())); ?>;
@@ -289,7 +330,7 @@
         <div class="row g-3 mb-3">
             <div class="col-lg-6">
                 <div class="card h-100">
-                    <div class="card-header py-1 px-2 fw-semibold">Recruitment Funnel</div>
+                    <div class="card-header py-1 px-2 fw-semibold">Recruitment Conversion</div>
                     <div class="card-body p-2">
                         <?php echo($this->funnelChartHTML); ?>
                     </div>
@@ -332,7 +373,7 @@
                                 <?php foreach ($this->applicationsByRole as $data): ?>
                                 <tr>
                                     <td>
-                                        <a href="<?php echo(CATSUtility::getIndexName()); ?>?m=recruitmentanalytics&amp;a=funnel&amp;jobOrderID=<?php echo((int) $data['jobOrderID']); ?>"><?php echo(htmlspecialchars($data['role'])); ?></a>
+                                        <a href="<?php echo(CATSUtility::getIndexName()); ?>?m=recruitmentanalytics&amp;a=funnel<?php if ($this->selectedFilters['companyID'] !== null): ?>&amp;companyID=<?php echo((int) $this->selectedFilters['companyID']); ?><?php endif; ?>&amp;jobOrderID=<?php echo((int) $data['jobOrderID']); ?>"><?php echo(htmlspecialchars($data['role'])); ?></a>
                                     </td>
                                     <td class="text-end"><?php echo((int) $data['count']); ?></td>
                                 </tr>

@@ -27,6 +27,7 @@ class RecruitmentAnalytics
             'dateModified'  => 'dateModified',
             'owner'         => 'owner',
             'jobOrder'      => 'jobOrderID',
+            'company'       => 'companyID',
             'careerLevel'   => 'careerLevel',
             'source'        => 'source',
             'status'        => 'status',
@@ -372,6 +373,8 @@ class RecruitmentAnalytics
                 candidate_joborder.candidate_id AS candidateID,
                 candidate_joborder.joborder_id AS jobOrderID,
                 joborder.title AS jobOrderTitle,
+                joborder.company_id AS companyID,
+                company.name AS companyName,
                 UNIX_TIMESTAMP(candidate_joborder.date_created) AS dateCreatedInt,
                 DATE_FORMAT(
                     candidate.date_modified, '%%m-%%d-%%y'
@@ -393,6 +396,8 @@ class RecruitmentAnalytics
                 ON candidate.candidate_id = candidate_joborder.candidate_id
              LEFT JOIN joborder
                 ON joborder.joborder_id = candidate_joborder.joborder_id
+             LEFT JOIN company
+                ON company.company_id = joborder.company_id
              LEFT JOIN user AS owner_user
                 ON candidate.owner = owner_user.user_id
              LEFT JOIN candidate_joborder_status
@@ -603,12 +608,19 @@ class RecruitmentAnalytics
         return $result;
     }
 
-    public function getFilterOptions()
+    /**
+     * $companyID: the company currently applied as a filter (or null).
+     * When set, the Role list only contains that company's job orders.
+     * Every other list is still built from all rows.
+     */
+    public function getFilterOptions($companyID = null)
     {
         $rows = $this->getHireEventRows();
 
         $owners = array();
+        $companies = array();
         $jobOrders = array();
+        $allJobOrders = array();
         $sources = array();
         $years = array();
         $quarters = array();
@@ -621,12 +633,31 @@ class RecruitmentAnalytics
                 $owners[$row['owner']] = true;
             }
 
+            if (!empty($row['companyID']))
+            {
+                $companies[(int) $row['companyID']] = ($row['companyName'] !== null && $row['companyName'] !== '')
+                    ? $row['companyName']
+                    : 'Unknown Company';
+            }
+
             if (!empty($row['jobOrderID']))
             {
                 $title = ($row['jobOrderTitle'] !== null && $row['jobOrderTitle'] !== '')
                     ? $row['jobOrderTitle']
                     : 'Unknown Role';
-                $jobOrders[(int) $row['jobOrderID']] = $title;
+
+                /* Every role with its company, so the page can rebuild the
+                 * Role list as soon as Company changes. */
+                $allJobOrders[(int) $row['jobOrderID']] = array(
+                    'id'        => (int) $row['jobOrderID'],
+                    'title'     => $title,
+                    'companyID' => (int) $row['companyID']
+                );
+
+                if ($companyID === null || (int) $row['companyID'] === (int) $companyID)
+                {
+                    $jobOrders[(int) $row['jobOrderID']] = $title;
+                }
             }
 
             if (!empty($row['source']))
@@ -664,7 +695,11 @@ class RecruitmentAnalytics
         }
 
         ksort($owners);
+        asort($companies);
         asort($jobOrders);
+        uasort($allJobOrders, function ($a, $b) {
+            return strcasecmp($a['title'], $b['title']);
+        });
         ksort($sources);
         krsort($years);
         krsort($quarters);
@@ -680,7 +715,9 @@ class RecruitmentAnalytics
 
         return array(
             'owners'              => array_keys($owners),
+            'companies'           => $companies,
             'jobOrders'           => $jobOrders,
+            'allJobOrders'        => array_values($allJobOrders),
             'sources'             => array_keys($sources),
             'careerLevels'        => $careerLevels,
             'statuses'            => $statuses,
