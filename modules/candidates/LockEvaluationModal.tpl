@@ -2,7 +2,7 @@
 
 <?php TemplateUtility::printModalHeader('Candidates', array(), 'Candidates: Lock Evaluation'); ?>
 
-<div id="contents">
+<main class="container-fluid p-2">
 <?php if ($this->isFinishedMode): ?>
     <script type="text/javascript">
         parent.hidePopWin(false);
@@ -61,6 +61,6 @@
         <input type="button" class="button" value="Cancel" onclick="parent.hidePopWin(false);" />
     </form>
 <?php endif; ?>
-</div>
-
-<?php TemplateUtility::printModalFooter(); ?>
+</main>
+    </body>
+</html>
