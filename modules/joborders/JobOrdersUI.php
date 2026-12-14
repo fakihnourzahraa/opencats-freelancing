@@ -740,8 +740,10 @@ if ($dataGridProperties == array())
         'rangeStart'    => 0,
         'maxResults'    => 15,
         'filterVisible' => true,
-        'filter'        => $savedPipelineFilter !== '' ? $savedPipelineFilter : 'First+Name=~', );
-    }
+    );
+}
+
+$dataGridProperties['filter'] = $savedPipelineFilter;
 
 $dataGrid = new PipelineCandidatesDataGrid($dataGridProperties, $jobOrderID);
 $this->_template->assign('dataGrid', $dataGrid);
