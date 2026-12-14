@@ -695,6 +695,21 @@ foreach ($statusRS as $s) {
 $this->_template->assign('statusOptions', $statusOptions);
         $this->_template->assign('pipelineStatusesIsIn', $pipelineStatusesIsIn);
         $this->_template->assign('pipelineSourcesIsIn', array());
+
+        /* Values for the Source "is in" dropdown: every source that is set
+         * on at least one candidate. */
+        $sourceRows = $db->getAllAssoc(
+            "SELECT DISTINCT source AS val
+             FROM candidate
+             WHERE source IS NOT NULL AND source != ''
+             ORDER BY source ASC"
+        );
+        $sourceOptions = array();
+        foreach ($sourceRows as $sourceRow)
+        {
+            $sourceOptions[] = array('value' => $sourceRow['val'], 'label' => $sourceRow['val']);
+        }
+        $this->_template->assign('sourceOptions', $sourceOptions);
         if (!eval(Hooks::get('CANDIDATE_LIST_BY_VIEW'))) return;
 
         $this->_template->display('./modules/candidates/Candidates.tpl');

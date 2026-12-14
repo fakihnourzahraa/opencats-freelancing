@@ -2115,7 +2115,10 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerWidth'   => 140,
                                      'alphaNavigation' => true,
                                      'filter'         => 'candidate.source',
-                                    'filterTypes'     => '=in=='),
+                                     /* Native operators (is equal to, contains) plus the
+                                      * IBC "is in" dropdown, the same way Status works.
+                                      * Values: filterDropDownRegistry['Source'] in Candidates.tpl. */
+                                     'filterTypes'    => '=in===~'),
 
             'Available' =>     array('select'   => 'DATE_FORMAT(candidate.date_available, \'%m-%d-%y\') AS dateAvailable',
                                      'sortableColumn'     => 'dateAvailable',

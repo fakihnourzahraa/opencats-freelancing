@@ -209,6 +209,7 @@ if ($this->dataGrid->getFilterValue('OwnerID') == $this->userID)
                 <script>
     window.filterDropDownRegistry = window.filterDropDownRegistry || {};
     filterDropDownRegistry['Status'] = <?php echo json_encode($this->statusOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    filterDropDownRegistry['Source'] = <?php echo json_encode($this->sourceOptions, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 </script>
                     <?php $this->dataGrid->drawFilterArea(); ?>
                 </div>
