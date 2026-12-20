@@ -19,15 +19,30 @@ include_once(LEGACY_ROOT . '/lib/ExtraFieldHistory.php');
  *	@subpackage Library
  */
  
-class ExtraFields 
+class ExtraFields
 {
     private $_db;
     private $_dataItemType;
+
+    /* IBC: [dataItemID][fieldName] => true. Values set by code when a
+     * record is created (e.g. Interview Stage = Applied) that the add
+     * form must not erase when it posts that field blank. Only lives for
+     * this request, so clearing the field later on the edit page works. */
+    private $_keepIfPostedBlank = array();
 
     public function __construct($dataItemType)
     {
         $this->_dataItemType = $dataItemType;
         $this->_db = DatabaseConnection::getInstance();
+    }
+
+    /**
+     * IBC: in this request, setValuesOnEdit() leaves this field alone when
+     * the form posts it blank. A real value posted for it still replaces it.
+     */
+    public function keepValueIfPostedBlank($fieldName, $dataItemID)
+    {
+        $this->_keepIfPostedBlank[(int) $dataItemID][$fieldName] = true;
     }
 
     /**
@@ -982,6 +997,12 @@ class ExtraFields
             }
 
             $newValue = $_POST['extraField' . $i];
+
+            if (is_string($newValue) && trim($newValue) === '' &&
+                isset($this->_keepIfPostedBlank[(int) $dataItemID][$extraFields[$i]['fieldName']]))
+            {
+                continue;
+            }
 
             if ($extraFields[$i]['extraFieldType'] == EXTRA_FIELD_CHECKBOX)
             {

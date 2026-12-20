@@ -11,16 +11,28 @@ class ExtraFieldHistory
 
     public function __construct()
     {
-        $this->_userID = $_SESSION['CATS']->getUserID();
+        /* No session on some pages (e.g. the careers page); a user ID can
+         * then be passed to storeFieldChange() instead. */
+        $this->_userID = (isset($_SESSION['CATS']) && is_object($_SESSION['CATS']))
+            ? $_SESSION['CATS']->getUserID()
+            : null;
         $this->_db = DatabaseConnection::getInstance();
     }
 
     /**
      * Stores a single extra field value change.
+     *
+     * $enteredBy: user to record the change under. Defaults to the
+     * logged-in user.
      */
     public function storeFieldChange($dataItemType, $dataItemID, $field,
-        $previousValue, $newValue)
+        $previousValue, $newValue, $enteredBy = null)
     {
+        if ($enteredBy === null)
+        {
+            $enteredBy = $this->_userID;
+        }
+
         $description = sprintf(
             '(USER) changed field(s): %s.', $field
         );
@@ -38,13 +50,13 @@ class ExtraFieldHistory
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, NOW(), %s
             )",
-            $dataItemType,
-            $dataItemID,
+            $this->_db->makeQueryInteger($dataItemType),
+            $this->_db->makeQueryInteger($dataItemID),
             $this->_db->makeQueryStringOrNULL($field),
             $this->_db->makeQueryStringOrNULL($previousValue),
             $this->_db->makeQueryStringOrNULL($newValue),
             $this->_db->makeQueryStringOrNULL($description),
-            $this->_userID
+            ($enteredBy === null) ? 'NULL' : $this->_db->makeQueryInteger($enteredBy)
         );
 
         return $this->_db->query($sql);
