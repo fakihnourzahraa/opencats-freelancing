@@ -32,7 +32,7 @@
                     <div class="small text-body-secondary">
                         Overall Acceptance Rate
                         (<?php echo((int) $this->overallAcceptanceRate['placedCount']); ?> placed of
-                        <?php echo((int) $this->overallAcceptanceRate['candidatesCount']); ?> pipeline entries)
+                        <?php echo((int) $this->overallAcceptanceRate['candidatesCount']); ?> candidates)
                     </div>
                 </div></div>
             </div>

@@ -130,7 +130,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         }
 
         $chart = Charts::comparison(
-            'Recruitment Funnel',
+            'Recruitment Conversion',
             $labels,
             $values
         );
@@ -185,7 +185,6 @@ class RecruitmentAnalyticsUI extends UserInterface
             'title' => 'Average Days in Stage',
             'description' => '',
             'horizontal' => true,
-            /* Read by js/recruitmentAnalyticsCharts.js: bold days, 1 decimal, on each bar. */
             'valueLabels' => true,
             'valueDecimals' => 1,
             'labels' => array_values($labels),
