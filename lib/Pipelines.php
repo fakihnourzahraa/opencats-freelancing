@@ -848,68 +848,147 @@ private function isDateColumn($col)
         || $col === 'dateModified'
         || $col === 'dateAvailable';
 }
+/**
+ * Filters pipeline rows by a filter string ("column<op>value" tokens joined
+ * by commas).
+ *
+ * IBC: filters on the same column are combined with OR (e.g. Interview
+ * Stage is in Applied, Interview Stage is in First Interview); different
+ * columns with AND, as before. "Is between" is one filter (=bt, value
+ * "from~to"), so its two bounds stay together.
+ */
 public function filterPipelineRows($pipelinesRS, $filterString, $columnMap, $valuesAreLocaleFormatted = true)
 {
     if ($filterString === '')
     {
         return $pipelinesRS;
     }
-    $pipelineFilters = array_filter(explode(',', $filterString));
-    foreach ($pipelineFilters as $filterItem)
+
+    $operators = array('=d>', '=d<', '=in', '=bt', '=~', '==', '=>', '=<', '=e');
+
+    /* Group the conditions: filters on the same column share a group. */
+    $groups = array();
+    foreach (array_filter(explode(',', $filterString)) as $index => $filterItem)
     {
-        $operators = array('=d>', '=d<', '=in', '=~', '==', '=>', '=<', '=e');
-        foreach ($operators as $op)
+        /* The operator starts at the first "=" (column names have none). */
+        $eqPos = strpos($filterItem, '=');
+        if ($eqPos === false)
         {
-            $pos = strpos($filterItem, $op);
-            if ($pos !== false)
+            continue;
+        }
+
+        $op = null;
+        foreach ($operators as $candidate)
+        {
+            if (substr($filterItem, $eqPos, strlen($candidate)) === $candidate)
             {
-                $col = urldecode(substr($filterItem, 0, $pos));
-                $val = strtolower(urldecode(substr($filterItem, $pos + strlen($op))));
-                $col = isset($columnMap[$col]) ? $columnMap[$col] : $col;
-                $isDateColumn = $this->isDateColumn($col);
-            $pipelinesRS = array_filter($pipelinesRS, function($row) use ($col, $op, $val, $isDateColumn, $valuesAreLocaleFormatted) {
-    $fieldValue = isset($row[$col]) ? $row[$col] : '';
-if ($isDateColumn)
-{
-    $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
-    $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
-    $valDateFormat = $valuesAreLocaleFormatted
-        ? ($_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY)
-        : DATE_FORMAT_MMDDYY;
-    $val = DateUtility::convert('-', $val, $valDateFormat, DATE_FORMAT_YYYYMMDD);
-    switch ($op) {
-        case '==':  return $fieldValue == $val;
-        case '=d>': return $fieldValue >= $val;
-        case '=d<': return $fieldValue <= $val;
-        default:    return true;
-    }
-}
-                    if ($op === '=d>' || $op === '=d<')
-                    {
-                        if ($fieldValue === '' || $fieldValue === null) return false;
-                        $fieldDate = DateTime::createFromFormat('m-d-y', $fieldValue);
-                        $valDate   = DateTime::createFromFormat('m-d-y', $val);
-                        if (!$fieldDate || !$valDate) return true;
-                        return $op === '=d>' ? $fieldDate >= $valDate : $fieldDate <= $valDate;
-                    }
-                    $fieldValue = strtolower($fieldValue);
-                    $val = strtolower($val);
-                    switch ($op) {
-                        case '=in':
-                        case '==': return $fieldValue == $val;
-                        case '=~': return strpos($fieldValue, $val) !== false;
-                        case '=>':  return $fieldValue >= $val;
-                        case '=<':  return $fieldValue <= $val;
-                        case '=e': return $fieldValue === '' || $fieldValue === null;
-                        default:    return true;
-                    }
-                });
-                $pipelinesRS = array_values($pipelinesRS);
+                $op = $candidate;
                 break;
             }
         }
+        if ($op === null)
+        {
+            continue;
+        }
+
+        $col = urldecode(substr($filterItem, 0, $eqPos));
+        $val = strtolower(urldecode(substr($filterItem, $eqPos + strlen($op))));
+        $col = isset($columnMap[$col]) ? $columnMap[$col] : $col;
+
+        $groups[$col][] = array(
+            'col'    => $col,
+            'op'     => $op,
+            'val'    => $val,
+            'isDate' => $this->isDateColumn($col)
+        );
     }
+
+    /* A row stays if, in every group, at least one condition matches. */
+    foreach ($groups as $conditions)
+    {
+        $pipelinesRS = array_values(array_filter($pipelinesRS, function($row) use ($conditions, $valuesAreLocaleFormatted) {
+            foreach ($conditions as $condition)
+            {
+                if ($this->pipelineRowMatches($row, $condition['col'], $condition['op'],
+                    $condition['val'], $condition['isDate'], $valuesAreLocaleFormatted))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }));
+    }
+
     return $pipelinesRS;
+}
+
+/**
+ * One filter condition against one pipeline row (the original per-filter
+ * test of filterPipelineRows(), plus IBC's "is between").
+ */
+private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $valuesAreLocaleFormatted)
+{
+    /* IBC: "from~to" = at or after "from" AND at or before "to"; either
+     * bound may be empty. Uses the same tests as the single bounds. */
+    if ($op === '=bt')
+    {
+        $bounds = explode('~', $val, 2);
+        $from = trim($bounds[0]);
+        $to = isset($bounds[1]) ? trim($bounds[1]) : '';
+        $isDateBound = $isDateColumn || $this->isDateColumn($col);
+        $lowerOp = $isDateBound ? '=d>' : '=>';
+        $upperOp = $isDateBound ? '=d<' : '=<';
+
+        if ($from !== '' && !$this->pipelineRowMatches($row, $col, $lowerOp, $from, $isDateColumn, $valuesAreLocaleFormatted))
+        {
+            return false;
+        }
+        if ($to !== '' && !$this->pipelineRowMatches($row, $col, $upperOp, $to, $isDateColumn, $valuesAreLocaleFormatted))
+        {
+            return false;
+        }
+        return ($from !== '' || $to !== '');
+    }
+
+    $fieldValue = isset($row[$col]) ? $row[$col] : '';
+
+    if ($isDateColumn)
+    {
+        $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
+        $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
+        $valDateFormat = $valuesAreLocaleFormatted
+            ? ($_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY)
+            : DATE_FORMAT_MMDDYY;
+        $val = DateUtility::convert('-', $val, $valDateFormat, DATE_FORMAT_YYYYMMDD);
+        switch ($op) {
+            case '==':  return $fieldValue == $val;
+            case '=d>': return $fieldValue >= $val;
+            case '=d<': return $fieldValue <= $val;
+            default:    return true;
+        }
+    }
+
+    if ($op === '=d>' || $op === '=d<')
+    {
+        if ($fieldValue === '' || $fieldValue === null) return false;
+        $fieldDate = DateTime::createFromFormat('m-d-y', $fieldValue);
+        $valDate   = DateTime::createFromFormat('m-d-y', $val);
+        if (!$fieldDate || !$valDate) return true;
+        return $op === '=d>' ? $fieldDate >= $valDate : $fieldDate <= $valDate;
+    }
+
+    $fieldValue = strtolower($fieldValue);
+    $val = strtolower($val);
+    switch ($op) {
+        case '=in':
+        case '==': return $fieldValue == $val;
+        case '=~': return strpos($fieldValue, $val) !== false;
+        /* IBC: numbers compare as numbers (as strings, "10" < "9"). */
+        case '=>':  return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue >= (float) $val : $fieldValue >= $val;
+        case '=<':  return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue <= (float) $val : $fieldValue <= $val;
+        case '=e': return $fieldValue === '' || $fieldValue === null;
+        default:    return true;
+    }
 }
 /* Just enough to fill a dropdown. getJobOrderPipeline() returns the same
        candidates with a dozen subqueries attached, which a <select> throws away. */

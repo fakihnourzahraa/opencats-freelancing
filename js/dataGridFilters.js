@@ -1,4 +1,3 @@
-
 var filterDropDownRegistry = {};
 var filterIsInRegistry = {};
 var filterDateRangeRegistry = {};
@@ -35,19 +34,74 @@ var filter = {
             for (var i = 1; i < filterCounter; i++)
             {
                 var columnSelector = document.getElementById(filterAreaID+i+"columnName");
-                columnSelector.disabled=true;
+                if (columnSelector) columnSelector.disabled=true;
 
-                //Take previously filtered columns out of the list of filterable columns.
-                for (var i2 = 0; i2 < selectableColumns.length; i2++)
-                {
-                    if (selectableColumns[i2] == columnSelector.value)
-                    {
-                        selectableColumns.splice(i2, 1);
-                        i2--;
-                    }
-                }
+                /* IBC: a column already used stays in the list, so it can be
+                 * filtered again (combined with OR - see filter.setRowTokens()). */
             }
         }
+    },
+
+    /* ------------------------------------------------------------------
+     * IBC: per-row filter tokens.
+     *
+     * The filter string is "column<op>value" tokens joined by commas. Each
+     * filter row remembers the tokens it wrote and only ever replaces
+     * those, so two rows on the same column no longer overwrite each other:
+     *   Interview Stage=inApplied,Interview Stage=inFirst%20Interview
+     * The server combines filters on the same column with OR, and
+     * different columns with AND (DataGrid.php and
+     * Pipelines::filterPipelineRows()). A "between" row writes a single
+     * "=bt" filter so its two bounds stay together.
+     * ------------------------------------------------------------------ */
+    _rowTokens: {},
+
+    rowKey: function(filterAreaID, filterCounter) {
+        return filterAreaID + "|" + filterCounter;
+    },
+
+    /* A "between" row: both bounds -> one "=bt" filter ("from~to"), so the
+     * server keeps them together; one bound -> that bound alone. */
+    betweenTokens: function(col, from, to, lowerOp, upperOp) {
+        from = String(from || "").replace(/^\s+|\s+$/g, "");
+        to   = String(to   || "").replace(/^\s+|\s+$/g, "");
+        if (from !== "" && to !== "") return [{ col: col, op: "=bt", val: from + "~" + to }];
+        if (from !== "") return [{ col: col, op: lowerOp, val: from }];
+        if (to   !== "") return [{ col: col, op: upperOp, val: to }];
+        return [];
+    },
+
+    /*
+     * Replaces the tokens this row wrote earlier with newTokens
+     * ([{col, op, val}], [] to clear the row). Tokens written by anything
+     * else (other rows, saved filters, alphabet links) are left alone.
+     */
+    setRowTokens: function(instanceName, rowKey, newTokens) {
+        var filterAreaElementID = "filterArea" + instanceName;
+        if (!document.getElementById(filterAreaElementID)) return;
+
+        var key = instanceName + "|" + rowKey;
+        var previous = filter._rowTokens[key] || [];
+
+        for (var p = 0; p < previous.length; p++) {
+            removeOneFilter(filterAreaElementID, previous[p].col, previous[p].op, previous[p].val);
+        }
+
+        var stored = [];
+        var filterArea = document.getElementById(filterAreaElementID);
+        for (var n = 0; n < newTokens.length; n++) {
+            var add = newTokens[n];
+            if (!add || !add.col || !add.op) continue;
+
+            var value = (add.op === "=e") ? "" : String(add.val === undefined || add.val === null ? "" : add.val);
+            if (add.op !== "=e" && value === "") continue;
+
+            filterArea.value += (filterArea.value !== "" ? "," : "") +
+                urlEncode(add.col) + add.op + urlEncode(value);
+            stored.push({ col: add.col, op: add.op, val: value });
+        }
+
+        filter._rowTokens[key] = stored;
     }
 };
 
@@ -173,6 +227,9 @@ filter.Filter.prototype.createSelectAreaChangeHandler = function(
             selectColumn._colPanel.parentNode.removeChild(selectColumn._colPanel);
         }
 
+        /* IBC: the row now filters another column; drop what it wrote. */
+        filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), []);
+
         var newFilter = filter.FilterFactory.createFromPossibleOperatorType(
             selectColumn.value, filterCounter, filterAreaID, selectableColumns, instanceName
         );
@@ -192,12 +249,11 @@ filter.Filter.prototype.createSelectAreaChangeHandler = function(
 
 filter.DefaultFilter.prototype.createInputAreaChangeHandler = function(instanceName, filterAreaID, filterCounter) {
     return function() {
-        addColumnToFilter(
-            "filterArea" + instanceName, 
-            getFilterColumnNameFromOptionValue(document.getElementById(filterAreaID+filterCounter+"columnName").value),
-            document.getElementById(filterAreaID+filterCounter+"operator").value,
-            document.getElementById(filterAreaID+filterCounter+"value").value
-        ); 
+        filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), [{
+            col: getFilterColumnNameFromOptionValue(document.getElementById(filterAreaID+filterCounter+"columnName").value),
+            op:  document.getElementById(filterAreaID+filterCounter+"operator").value,
+            val: document.getElementById(filterAreaID+filterCounter+"value").value
+        }]);
     };
 }
 
@@ -260,36 +316,25 @@ filter.DefaultFilter.prototype.render = function() {
     var applyFilter = function() {
         var col = getColumn();
         var op  = operatorSelect.value;
+        var rowKey = filter.rowKey(me.filterAreaID, me.filterCounter);
 
         if (op === "=bt") {
-          var filterArea = document.getElementById("filterArea" + me.instanceName);
-            var esc = col.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-            var fv = filterArea.value;
-            fv = fv.replace(new RegExp(",?" + esc + "=d>[^,]*", "g"), "");
-            fv = fv.replace(new RegExp(",?" + esc + "=d<[^,]*", "g"), "");
-            fv = fv.replace(new RegExp(",?" + esc + "=>[^,]*", "g"), "");
-            fv = fv.replace(new RegExp(",?" + esc + "=<[^,]*", "g"), "");
-            fv = fv.replace(new RegExp(",?" + esc + "==[^,]*", "g"), "");
-            fv = fv.replace(new RegExp(",?" + esc + "=in[^,]*", "g"), "");
-            fv = fv.replace(/^,/, "").replace(/,$/, "");
-
             var isDateCol = !!filterDateRangeRegistry[col];
             var gt = isDateCol ? "=d>" : "=>";
             var lt = isDateCol ? "=d<" : "=<";
 
             var fromEl = document.getElementById(me.filterAreaID + me.filterCounter + "from");
             var toEl   = document.getElementById(me.filterAreaID + me.filterCounter + "to");
-            var from = fromEl ? fromEl.value : "";
-            var to   = toEl   ? toEl.value   : "";
-            if (from !== "") fv += (fv ? "," : "") + col + gt + from;
-            if (to   !== "") fv += (fv ? "," : "") + col + lt + to;
-            filterArea.value = fv;
+            filter.setRowTokens(me.instanceName, rowKey, filter.betweenTokens(
+                col, fromEl ? fromEl.value : "", toEl ? toEl.value : "", gt, lt
+            ));
             return;
-
         }
 
         var valEl = document.getElementById(me.filterAreaID + me.filterCounter + "value");
-        addColumnToFilter("filterArea" + me.instanceName, col, op, valEl ? valEl.value : "");
+        filter.setRowTokens(me.instanceName, rowKey, [
+            { col: col, op: op, val: valEl ? valEl.value : "" }
+        ]);
     };
 
     var updateValueArea = function() {
@@ -522,21 +567,14 @@ filter.DropDownFilter.prototype.render = function() {
 
 
 function applyDropDownFilter(filterAreaID, filterCounter, instanceName, columnName) {
-    var filterArea = document.getElementById("filterArea" + instanceName);
-    var filterVal = filterArea.value;
     var op = document.getElementById(filterAreaID + filterCounter + "operator").value;
+    var valEl = document.getElementById(filterAreaID + filterCounter + "value");
 
-    var pattern = new RegExp(",?" + columnName + "(?:==|=in|=e)[^,]*", "g");
-    filterVal = filterVal.replace(pattern, "").replace(/^,/, "");
-
-    if (op === "=e") {
-        filterVal += (filterVal ? "," : "") + columnName + "=e";
-    } else {
-        var valEl = document.getElementById(filterAreaID + filterCounter + "value");
-        var val = valEl ? valEl.value : "";
-        if (val !== "") filterVal += (filterVal ? "," : "") + columnName + op + val;
-    }
-    filterArea.value = filterVal;
+    /* IBC: only this row's value is replaced, so a second row on the same
+     * column adds another filter (OR) instead of overwriting the first. */
+    filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), [
+        { col: columnName, op: op, val: (op === "=e") ? "" : (valEl ? valEl.value : "") }
+    ]);
 }
 
 filter.DateRangeFilter = function(defaultValue, filterCounter, filterAreaID, selectableColumns, instanceName) {
@@ -641,34 +679,23 @@ selectColumn.addEventListener("change", function() {
 };
 
 function applyDateRangeFilter(filterAreaID, filterCounter, instanceName, columnName) {
-    var op         = document.getElementById(filterAreaID + filterCounter + "operator").value;
-    var filterArea = document.getElementById("filterArea" + instanceName);
-    var filterVal  = filterArea.value;
-      var escapedColumn = columnName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=e[^,]*", "g"), "");
-    // Remove any existing filters for THIS column
-  
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=d>[^,]*", "g"), "");
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=d<[^,]*", "g"), "");
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "==[^,]*",  "g"), "");
-    filterVal = filterVal.replace(/^,/, "").replace(/,$/, "");
-
+    var op = document.getElementById(filterAreaID + filterCounter + "operator").value;
     var opMap = { "=>": "=d>", "=<": "=d<", "==": "==" };
+    var tokens = [];
 
     if (op === "between") {
         var from = document.getElementById(filterAreaID + filterCounter + "from").value.trim();
         var to   = document.getElementById(filterAreaID + filterCounter + "to").value.trim();
-        if (from) filterVal += (filterVal ? "," : "") + columnName + "=d>" + from;
-        if (to)   filterVal += (filterVal ? "," : "") + columnName + "=d<" + to;
+        tokens = filter.betweenTokens(columnName, from, to, "=d>", "=d<");
     } else if (opMap[op]) {
         var val = document.getElementById(filterAreaID + filterCounter + "value").value.trim();
-        if (val) filterVal += (filterVal ? "," : "") + columnName + opMap[op] + val;
+        tokens.push({ col: columnName, op: opMap[op], val: val });
+    } else if (op === "=e") {
+        tokens.push({ col: columnName, op: "=e", val: "" });
     }
-     else if (op === "=e") {
-    filterVal += (filterVal ? "," : "") + columnName + "=e";
-}
 
-    filterArea.value = filterVal;
+    /* IBC: replaces only this row's dates (see filter.setRowTokens()). */
+    filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), tokens);
 }
 
 
@@ -780,29 +807,20 @@ function filterDatePlaceholder() {
 }
 
 function applyRangeFilter(filterAreaID, filterCounter, instanceName, columnName) {
-    var op        = document.getElementById(filterAreaID + filterCounter + "operator").value;
-    var filterArea = document.getElementById("filterArea" + instanceName);
-    var filterVal  = filterArea.value;
-      var escapedColumn = columnName.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=e[^,]*", "g"), "");
-  
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=>[^,]*",  "g"), "");
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "=<[^,]*",  "g"), "");
-    filterVal = filterVal.replace(new RegExp(",?" + escapedColumn + "==[^,]*",  "g"), "");
-    filterVal = filterVal.replace(/^,/, "").replace(/,$/, "");
+    var op = document.getElementById(filterAreaID + filterCounter + "operator").value;
+    var tokens = [];
 
     if (op === "between") {
         var from = document.getElementById(filterAreaID + filterCounter + "from").value;
         var to   = document.getElementById(filterAreaID + filterCounter + "to").value;
-        if (from !== "") filterVal += (filterVal ? "," : "") + columnName + "=>" + from;
-        if (to   !== "") filterVal += (filterVal ? "," : "") + columnName + "=<" + to;
+        tokens = filter.betweenTokens(columnName, from, to, "=>", "=<");
     } else if (op === "==" || op === "=>" || op === "=<") {
         var val = document.getElementById(filterAreaID + filterCounter + "value").value;
-        if (val !== "") filterVal += (filterVal ? "," : "") + columnName + op + val;
+        tokens.push({ col: columnName, op: op, val: val });
+    } else if (op === "=e") {
+        tokens.push({ col: columnName, op: "=e", val: "" });
     }
-   else if (op === "=e") {
-        filterVal += (filterVal ? "," : "") + columnName + "=e";
-}
 
-    filterArea.value = filterVal;
+    /* IBC: replaces only this row's values (see filter.setRowTokens()). */
+    filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), tokens);
 }

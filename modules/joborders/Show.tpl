@@ -527,14 +527,73 @@ document.addEventListener('click', pipelineColumnBox_close);
                                 var opLen = (op3 === '=d>' || op3 === '=d<' || op3 === '=in' || op3 === '=bt') ? 3 : 2;
                                 var op = f.substring(eqPos, eqPos + opLen);
                                 var val = decodeURIComponent(f.substring(eqPos + opLen));
-                                var opNames = {'==':'is equal to','=~':'contains','=>':'is greater than','=<':'is less than','=d>':'from','=d<':'to','=in':'is in','=e':'is empty'};
+                                var opNames = {'==':'is equal to','=~':'contains','=>':'is greater than','=<':'is less than','=d>':'from','=d<':'to','=in':'is in','=bt':'is between','=e':'is empty'};
+                                /* IBC: built with DOM calls, and the remove link and
+                                 * edit box act on this one filter only, so other
+                                 * filters on the same column stay. */
                                 var span = document.createElement('span');
                                 span.className = 'filterArea';
-                                span.innerHTML = '<a href="javascript:void(0);" onclick="this.parentNode.style.display=\'none\'; removeColumnFromFilter(\'' + pipelineDataGridFilterID + '\', \'' + col + '\'); submitFilter' + md5 + '();">'
-                                    + '<img src="images/actions/delete_small.gif" style="padding:0px;margin:0px;" border="0" title="Remove this Filter" /></a>&nbsp;'
-                                    + '\'' + col + '\' ' + (opNames[op] || op) + ': '
-                                    + '<select id="filterResultsAreaTable' + md5 + (counter+1) + 'columnName" disabled="disabled" class="inputbox" style="display:none;"><option value="' + col + '!@!===~">' + col + '</option></select>'
-                                    + (op === '=e' ? '' : '<input class="inputbox" style="width:180px;" value="' + val + '" onchange="addColumnToFilter(\'' + pipelineDataGridFilterID + '\', \'' + col + '\', \'' + op + '\', this.value); submitFilter' + md5 + '();" />');
+                                span.setAttribute('data-filter-value', val);
+
+                                var removeLink = document.createElement('a');
+                                removeLink.href = 'javascript:void(0);';
+                                removeLink.onclick = function() {
+                                    span.style.display = 'none';
+                                    removeOneFilter(pipelineDataGridFilterID, col, op, span.getAttribute('data-filter-value'));
+                                    window['submitFilter' + md5]();
+                                };
+                                var removeImage = document.createElement('img');
+                                removeImage.src = 'images/actions/delete_small.gif';
+                                removeImage.style.cssText = 'padding:0px;margin:0px;';
+                                removeImage.border = '0';
+                                removeImage.title = 'Remove this Filter';
+                                removeLink.appendChild(removeImage);
+                                span.appendChild(removeLink);
+                                span.appendChild(document.createTextNode('\u00a0\'' + col + '\' ' + (opNames[op] || op) + ': '));
+
+                                var hiddenColumn = document.createElement('select');
+                                hiddenColumn.id = 'filterResultsAreaTable' + md5 + (counter + 1) + 'columnName';
+                                hiddenColumn.disabled = true;
+                                hiddenColumn.className = 'inputbox';
+                                hiddenColumn.style.display = 'none';
+                                var hiddenOption = document.createElement('option');
+                                hiddenOption.value = col + '!@!===~';
+                                hiddenOption.textContent = col;
+                                hiddenColumn.appendChild(hiddenOption);
+                                span.appendChild(hiddenColumn);
+
+                                if (op === '=bt') {
+                                    /* A between filter ("from~to") shows its two bounds. */
+                                    var bounds = val.split('~');
+                                    var boundBoxes = [];
+                                    var onBoundChange = function() {
+                                        var newValue = boundBoxes[0].value + '~' + boundBoxes[1].value;
+                                        replaceOneFilter(pipelineDataGridFilterID, col, op, span.getAttribute('data-filter-value'), newValue);
+                                        span.setAttribute('data-filter-value', newValue);
+                                        window['submitFilter' + md5]();
+                                    };
+                                    for (var b = 0; b < 2; b++) {
+                                        var boundBox = document.createElement('input');
+                                        boundBox.className = 'inputbox';
+                                        boundBox.style.width = '80px';
+                                        boundBox.value = bounds[b] || '';
+                                        boundBox.onchange = onBoundChange;
+                                        boundBoxes.push(boundBox);
+                                        if (b === 1) span.appendChild(document.createTextNode(' and '));
+                                        span.appendChild(boundBox);
+                                    }
+                                } else if (op !== '=e') {
+                                    var editBox = document.createElement('input');
+                                    editBox.className = 'inputbox';
+                                    editBox.style.width = '180px';
+                                    editBox.value = val;
+                                    editBox.onchange = function() {
+                                        replaceOneFilter(pipelineDataGridFilterID, col, op, span.getAttribute('data-filter-value'), this.value);
+                                        span.setAttribute('data-filter-value', this.value);
+                                        window['submitFilter' + md5]();
+                                    };
+                                    span.appendChild(editBox);
+                                }
                                 table.appendChild(span);
                                 counter++;
                             });

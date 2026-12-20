@@ -606,6 +606,64 @@ function addColumnToFilter(filterElementID, columnName, operator, value)
     document.getElementById(filterElementID).value += urlEncode(columnName) + operator + urlEncode(value) + ",";
 }
 
+/* IBC: true when a filter token is exactly this column / operator / value. */
+function filterTokenIs(token, columnName, operator, value)
+{
+    var eqPos = token.indexOf("=");
+    if (eqPos == -1) return false;
+
+    var three = token.substr(eqPos, 3);
+    var tokenOperator = (three == "=d>" || three == "=d<" || three == "=in" || three == "=bt")
+        ? three
+        : token.substr(eqPos, 2);
+    if (tokenOperator != operator) return false;
+
+    try
+    {
+        return urlDecode(token.substr(0, eqPos)) == columnName &&
+            urlDecode(token.substr(eqPos + tokenOperator.length)) == String(value);
+    }
+    catch (e)
+    {
+        return false;
+    }
+}
+
+/* IBC: removes one filter, leaving other filters on the same column. */
+function removeOneFilter(filterElementID, columnName, operator, value)
+{
+    var element = document.getElementById(filterElementID);
+    var tokens = element.value.split(",");
+    var kept = [];
+    var removed = false;
+
+    for (var i = 0; i < tokens.length; i++)
+    {
+        if (tokens[i] == "") continue;
+        if (!removed && filterTokenIs(tokens[i], columnName, operator, value))
+        {
+            removed = true;
+            continue;
+        }
+        kept.push(tokens[i]);
+    }
+
+    element.value = kept.join(",");
+}
+
+/* IBC: changes the value of one filter, leaving other filters on the same column. */
+function replaceOneFilter(filterElementID, columnName, operator, oldValue, newValue)
+{
+    removeOneFilter(filterElementID, columnName, operator, oldValue);
+
+    if (String(newValue) !== "" || operator == "=e")
+    {
+        var element = document.getElementById(filterElementID);
+        element.value += (element.value != "" ? "," : "") +
+            urlEncode(columnName) + operator + urlEncode(newValue);
+    }
+}
+
 /* Clears the filter. */
 function clearFilter(filterElementID)
 {
@@ -661,4 +719,3 @@ function dataGridNoSelected()
 document.onmouseup = handleMouseUp;
 document.onmousedown = handleMouseDown;
 document.onmousemove = handleMouseMove;
-

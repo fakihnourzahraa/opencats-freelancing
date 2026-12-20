@@ -981,11 +981,8 @@ $counterFilters = 0;
             {
                 $counterFilters++;
 
-                /* You can not apply another filter to a column already being filtered. */
-                if (array_search($index, $filterableColumns) !== false)
-                {
-                    unset ($filterableColumns[array_search($index, $filterableColumns)]);
-                }
+                /* IBC: a column already being filtered stays in the list, so
+                 * it can be filtered again (combined with OR, see above). */
 
                 if (isset($data['filterDescription']))
                 {
@@ -1035,18 +1032,34 @@ $counterFilters = 0;
                             break;
                     }
 
-                    echo '<span class="filterArea">';
-                    echo '<a href="javascript:void(0);" onclick="this.parentNode.style.display=\'none\'; ', $this->getJSRemoveFilter($index), '">';
+                    /* IBC: the remove link and the edit box act on this one
+                     * filter only, not on every filter of the column. */
+                    $filterAreaJS = '\'filterArea' . $md5InstanceName . '\'';
+                    $columnJS = 'urlDecode(\'' . urlencode($index) . '\')';
+                    echo '<span class="filterArea" data-filter-value="', htmlspecialchars($filterValue), '">';
+                    echo '<a href="javascript:void(0);" onclick="this.parentNode.style.display=\'none\'; removeOneFilter(', $filterAreaJS, ', ', $columnJS, ', \'', $filterOperator, '\', this.parentNode.getAttribute(\'data-filter-value\')); submitFilter', $md5InstanceName, '();">';
                     echo '<img src="images/actions/delete_small.gif" style="padding:0px; margin:0px;" border="0" alt="" title="Remove this Filter" />';
                     echo '</a>&nbsp;';
                     if ($filterOperator === '=e')
                     {
                         echo '\'', $index, '\'', $filterOperatorHuman;
                     }
+                    else if ($filterOperator === '=bt')
+                    {
+                        /* IBC: a between filter shows its two bounds. */
+                        $bounds = explode('~', $filterValue, 2);
+                        $betweenChangeJS = 'var s = this.parentNode, b = s.getElementsByTagName(\'input\'), v = b[0].value + \'~\' + b[1].value; '
+                            . 'replaceOneFilter(' . $filterAreaJS . ', ' . $columnJS . ', \'=bt\', s.getAttribute(\'data-filter-value\'), v); '
+                            . 's.setAttribute(\'data-filter-value\', v);';
+                        echo '\'', $index, '\'', $filterOperatorHuman, ': ';
+                        echo '<input class="inputbox" style="width:80px;" value="', htmlspecialchars($bounds[0]), '" onChange="', $betweenChangeJS, '" />';
+                        echo ' and ';
+                        echo '<input class="inputbox" style="width:80px;" value="', htmlspecialchars(isset($bounds[1]) ? $bounds[1] : ''), '" onChange="', $betweenChangeJS, '" />';
+                    }
                     else
                     {
                         echo '\'', $index, '\'', $filterOperatorHuman, ': ';
-                        echo '<input class="inputbox" style="width:180px;" value="', htmlspecialchars($filterValue), '" onChange="addColumnToFilter(\'filterArea', $md5InstanceName, '\', urlDecode(\'', urlencode($index), '\'), \'', $filterOperator, '\', this.value);" />';
+                        echo '<input class="inputbox" style="width:180px;" value="', htmlspecialchars($filterValue), '" onChange="replaceOneFilter(', $filterAreaJS, ', ', $columnJS, ', \'', $filterOperator, '\', this.parentNode.getAttribute(\'data-filter-value\'), this.value); this.parentNode.setAttribute(\'data-filter-value\', this.value);" />';
                     }
                     echo '</span>';
                 }
@@ -1253,6 +1266,44 @@ $counterFilters = 0;
      *
      * @return void
      */
+    /**
+     * IBC: SQL for an "is between" filter: "expression >= from AND
+     * expression <= to". Either bound may be empty. Dates are read in the
+     * user's date format, like the other date filters.
+     */
+    private function _getBetweenSQL($expression, $bounds, $isDateColumn, $db)
+    {
+        $from = isset($bounds[0]) ? trim($bounds[0]) : '';
+        $to = isset($bounds[1]) ? trim($bounds[1]) : '';
+        $parts = array();
+
+        if ($isDateColumn)
+        {
+            $dateSQLFormat = $_SESSION['CATS']->isDateDMY() ? '%d-%m-%y' : '%m-%d-%y';
+            if ($from !== '')
+            {
+                $parts[] = 'DATE(' . $expression . ') >= STR_TO_DATE(' . $db->makeQueryString($from) . ', \'' . $dateSQLFormat . '\')';
+            }
+            if ($to !== '')
+            {
+                $parts[] = 'DATE(' . $expression . ') <= STR_TO_DATE(' . $db->makeQueryString($to) . ', \'' . $dateSQLFormat . '\')';
+            }
+        }
+        else
+        {
+            if ($from !== '')
+            {
+                $parts[] = $expression . ' >= ' . $db->makeQueryDouble($from);
+            }
+            if ($to !== '')
+            {
+                $parts[] = $expression . ' <= ' . $db->makeQueryDouble($to);
+            }
+        }
+
+        return empty($parts) ? '' : '(' . implode(' AND ', $parts) . ')';
+    }
+
     private function _getData()
     {
         if ($this->_rs !== false)
@@ -1289,6 +1340,14 @@ $counterFilters = 0;
         {
             $filterStrings = explode(',', $this->_parameters['filter']);
             $columnName = '';
+
+            /* IBC: filters on the same column are combined with OR (e.g.
+             * Interview Stage is Applied OR Interview Stage is First
+             * Interview); different columns with AND, as before. A
+             * "between" is a single filter (=bt), so its two bounds stay
+             * together. */
+            $whereFilterGroups = array();
+            $havingFilterGroups = array();
 
             foreach ($filterStrings as $index => $data)
             {
@@ -1442,6 +1501,29 @@ $counterFilters = 0;
                         }
                     }
 
+                    /* IBC: Is between (=bt) - one filter row's two bounds,
+                     * written "from~to", so they stay together (AND) while
+                     * other rows on the same column are combined with OR. */
+                    if ($op === '=bt')
+                    {
+                        $bounds = explode('~', $argument, 2);
+                        $isDateColumn = isset($this->_classColumns[$columnName]['filterTypes']) &&
+                            (strpos($this->_classColumns[$columnName]['filterTypes'], '=d>') !== false ||
+                             strpos($this->_classColumns[$columnName]['filterTypes'], '=d<') !== false);
+
+                        if (isset($this->_classColumns[$columnName]['filter']))
+                        {
+                            $betweenSQL = $this->_getBetweenSQL($this->_classColumns[$columnName]['filter'], $bounds, $isDateColumn, $db);
+                            if ($betweenSQL !== '') $whereSQL_or[] = $betweenSQL;
+                        }
+
+                        if (isset($this->_classColumns[$columnName]['filterHaving']))
+                        {
+                            $betweenSQL = $this->_getBetweenSQL($this->_classColumns[$columnName]['filterHaving'], $bounds, $isDateColumn, $db);
+                            if ($betweenSQL !== '') $havingSQL_or[] = $betweenSQL;
+                        }
+                    }
+
                     /* Is less than (=<) */
                     if (strpos($data, '=<') !== false)
                     {
@@ -1575,14 +1657,29 @@ $counterFilters = 0;
                         }
                     }
                 }
+                $filterGroupKey = $columnName;
+
                 if (count($whereSQL_or) > 0)
                 {
-                    $whereSQL[] = '(' . implode(' OR ', $whereSQL_or) . ')';
+                    $whereFilterGroups[$filterGroupKey][] = '(' . implode(' OR ', $whereSQL_or) . ')';
                 }
                 if (count($havingSQL_or) > 0)
                 {
-                    $havingSQL[] = '(' . implode(' OR ', $havingSQL_or) . ')';
+                    $havingFilterGroups[$filterGroupKey][] = '(' . implode(' OR ', $havingSQL_or) . ')';
                 }
+            }
+
+            foreach ($whereFilterGroups as $filterGroup)
+            {
+                $whereSQL[] = (count($filterGroup) > 1)
+                    ? '(' . implode(' OR ', $filterGroup) . ')'
+                    : $filterGroup[0];
+            }
+            foreach ($havingFilterGroups as $filterGroup)
+            {
+                $havingSQL[] = (count($filterGroup) > 1)
+                    ? '(' . implode(' OR ', $filterGroup) . ')'
+                    : $filterGroup[0];
             }
         }
 
