@@ -71,19 +71,20 @@ class RecruitmentAnalyticsUI extends UserInterface
         }
 
         $filterString = $this->buildFilterString($companyID, $jobOrderID);
+        $dates = $this->getDateFilters();
 
         $funnelChartHTML = Charts::render(
             'recruitment-funnel',
-            $this->buildFunnelChart($recruitmentAnalytics, $filterString)
+            $this->buildFunnelChart($recruitmentAnalytics, $filterString, $dates)
         );
         $timeInStageChartHTML = Charts::render(
             'time-in-stage',
-            $this->buildTimeInStageChart($recruitmentAnalytics, $filterString)
+            $this->buildTimeInStageChart($recruitmentAnalytics, $filterString, $dates)
         );
 
-        $operationalMetrics = $recruitmentAnalytics->getOperationalMetrics($filterString);
-        $applicationsByRole = $recruitmentAnalytics->getApplicationsByRole($filterString);
-        $funnelEffectiveness = $recruitmentAnalytics->getFunnelEffectiveness($filterString);
+        $operationalMetrics = $recruitmentAnalytics->getOperationalMetrics($filterString, $dates);
+        $applicationsByRole = $recruitmentAnalytics->getApplicationsByRole($filterString, $dates);
+        $funnelEffectiveness = $recruitmentAnalytics->getFunnelEffectiveness($filterString, $dates);
 
         $this->_template->assign('active', $this);
         $this->_template->assign('jobOrderID', $jobOrderID);
@@ -97,7 +98,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         $this->_template->assign('funnelEffectiveness', $funnelEffectiveness);
         $this->_template->assign('applicationsByRole', $applicationsByRole);
         $this->_template->assign('filterOptions', $filterOptions);
-        $this->_template->assign('selectedFilters', $this->getSelectedFilterValues($companyID, $jobOrderID));
+        $this->_template->assign('selectedFilters', $this->getSelectedFilterValues($companyID, $jobOrderID, $dates));
 
         if (!eval(Hooks::get('RECRUITMENTANALYTICS_FUNNEL'))) return;
 
@@ -105,16 +106,17 @@ class RecruitmentAnalyticsUI extends UserInterface
     }
 
     /**
-     * Stage counts for the funnel chart. Each bar also carries its
+     * Candidates who moved into each stage during the period (a candidate
+     * counts in every stage they moved into). Each bar also carries its
      * percentage of the previous stage (first stage = 100%), shown in the
-     * tooltip and the values table, as the funnel label did.
+     * tooltip and the values table.
      */
-    private function buildFunnelChart($recruitmentAnalytics, $filterString)
+    private function buildFunnelChart($recruitmentAnalytics, $filterString, $dates)
     {
         $labels = array();
         $values = array();
 
-        foreach ($recruitmentAnalytics->getRecruitmentFunnelData($filterString) as $row)
+        foreach ($recruitmentAnalytics->getRecruitmentFunnelData($filterString, $dates) as $row)
         {
             $labels[] = $row['stage'];
             $values[] = (int) $row['count'];
@@ -130,7 +132,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         }
 
         $chart = Charts::comparison(
-            'Recruitment Conversion',
+            'Recruitment Funnel',
             $labels,
             $values
         );
@@ -161,12 +163,12 @@ class RecruitmentAnalyticsUI extends UserInterface
      * Charts::comparison(), because comparison() casts values to whole
      * numbers and these are averages.
      */
-    private function buildTimeInStageChart($recruitmentAnalytics, $filterString)
+    private function buildTimeInStageChart($recruitmentAnalytics, $filterString, $dates)
     {
         $labels = array();
         $values = array();
 
-        $timeInStageData = $recruitmentAnalytics->getTimeInStageData($filterString);
+        $timeInStageData = $recruitmentAnalytics->getTimeInStageData($filterString, $dates);
         $aggregate = isset($timeInStageData['aggregate']) ? $timeInStageData['aggregate'] : array();
 
         foreach ($aggregate as $row)
@@ -244,106 +246,47 @@ class RecruitmentAnalyticsUI extends UserInterface
             $filters[] = 'status==' . rawurlencode($status);
         }
 
-        $dateModifiedRange = $this->resolveDateModifiedRange();
-
-        if ($dateModifiedRange !== null)
-        {
-            $filters[] = 'dateModified=d>' . rawurlencode($dateModifiedRange['start']);
-            $filters[] = 'dateModified=d<' . rawurlencode($dateModifiedRange['end']);
-        }
-
-        $dateAvailableFrom = isset($_GET['dateAvailableFrom']) ? trim($_GET['dateAvailableFrom']) : '';
-
-        if ($dateAvailableFrom !== '')
-        {
-            $filters[] = 'dateAvailable=d>' . rawurlencode($this->toMDY($dateAvailableFrom));
-        }
-
-        $dateAvailableTo = isset($_GET['dateAvailableTo']) ? trim($_GET['dateAvailableTo']) : '';
-
-        if ($dateAvailableTo !== '')
-        {
-            $filters[] = 'dateAvailable=d<' . rawurlencode($this->toMDY($dateAvailableTo));
-        }
-
-        $dateModifiedFrom = isset($_GET['dateModifiedFrom']) ? trim($_GET['dateModifiedFrom']) : '';
-
-        if ($dateModifiedFrom !== '')
-        {
-            $filters[] = 'dateModified=d>' . rawurlencode($this->toMDY($dateModifiedFrom));
-        }
-
-        $dateModifiedTo = isset($_GET['dateModifiedTo']) ? trim($_GET['dateModifiedTo']) : '';
-
-        if ($dateModifiedTo !== '')
-        {
-            $filters[] = 'dateModified=d<' . rawurlencode($this->toMDY($dateModifiedTo));
-        }
-
         return implode(',', $filters);
     }
 
-    private function resolveDateModifiedRange()
+    /**
+     * The date filters, as YYYY-MM-DD. HTML date inputs always send this
+     * form, whatever date format the user has chosen in Settings, so no
+     * conversion between display formats is needed. Anything that is not a
+     * real date is ignored. A range typed backwards is swapped.
+     *
+     * dateFrom / dateTo        the reporting period
+     * dateAvailableFrom / To   candidate Date Available
+     */
+    private function getDateFilters()
     {
-        $value = isset($_GET['dateRangeValue']) ? trim($_GET['dateRangeValue']) : '';
+        $read = function ($key) {
+            $value = isset($_GET[$key]) ? trim($_GET[$key]) : '';
+            return RecruitmentAnalytics::isISODate($value) ? $value : null;
+        };
 
-        if ($value === '')
+        $dates = array(
+            'periodFrom'    => $read('dateFrom'),
+            'periodTo'      => $read('dateTo'),
+            'availableFrom' => $read('dateAvailableFrom'),
+            'availableTo'   => $read('dateAvailableTo')
+        );
+
+        foreach (array(array('periodFrom', 'periodTo'), array('availableFrom', 'availableTo')) as $pair)
         {
-            return null;
+            if ($dates[$pair[0]] !== null && $dates[$pair[1]] !== null &&
+                $dates[$pair[0]] > $dates[$pair[1]])
+            {
+                $from = $dates[$pair[0]];
+                $dates[$pair[0]] = $dates[$pair[1]];
+                $dates[$pair[1]] = $from;
+            }
         }
 
-        if (preg_match('/^year:(\d{4})$/', $value, $m))
-        {
-            $year = (int) $m[1];
-
-            return array(
-                'start' => date('m-d-y', mktime(0, 0, 0, 1, 1, $year)),
-                'end'   => date('m-d-y', mktime(0, 0, 0, 12, 31, $year))
-            );
-        }
-
-        if (preg_match('/^quarter:(\d{4})-Q([1-4])$/', $value, $m))
-        {
-            $year = (int) $m[1];
-            $quarter = (int) $m[2];
-            $startMonth = (($quarter - 1) * 3) + 1;
-            $endMonth = $startMonth + 2;
-            $lastDay = (int) date('t', mktime(0, 0, 0, $endMonth, 1, $year));
-
-            return array(
-                'start' => date('m-d-y', mktime(0, 0, 0, $startMonth, 1, $year)),
-                'end'   => date('m-d-y', mktime(0, 0, 0, $endMonth, $lastDay, $year))
-            );
-        }
-
-        if (preg_match('/^month:(\d{4})-(\d{2})$/', $value, $m))
-        {
-            $year = (int) $m[1];
-            $month = (int) $m[2];
-            $lastDay = (int) date('t', mktime(0, 0, 0, $month, 1, $year));
-
-            return array(
-                'start' => date('m-d-y', mktime(0, 0, 0, $month, 1, $year)),
-                'end'   => date('m-d-y', mktime(0, 0, 0, $month, $lastDay, $year))
-            );
-        }
-
-        return null;
+        return $dates;
     }
 
-    private function toMDY($ymd)
-    {
-        $timestamp = strtotime($ymd);
-
-        if ($timestamp === false)
-        {
-            return $ymd;
-        }
-
-        return date('m-d-y', $timestamp);
-    }
-
-    private function getSelectedFilterValues($companyID, $jobOrderID)
+    private function getSelectedFilterValues($companyID, $jobOrderID, $dates)
     {
         return array(
             'owner'             => isset($_GET['owner']) ? $_GET['owner'] : '',
@@ -352,11 +295,10 @@ class RecruitmentAnalyticsUI extends UserInterface
             'careerLevel'       => isset($_GET['careerLevel']) ? $_GET['careerLevel'] : '',
             'source'            => isset($_GET['source']) ? $_GET['source'] : '',
             'status'            => isset($_GET['status']) ? $_GET['status'] : '',
-            'dateRangeValue'    => isset($_GET['dateRangeValue']) ? $_GET['dateRangeValue'] : '',
-            'dateAvailableFrom' => isset($_GET['dateAvailableFrom']) ? $_GET['dateAvailableFrom'] : '',
-            'dateAvailableTo'   => isset($_GET['dateAvailableTo']) ? $_GET['dateAvailableTo'] : '',
-            'dateModifiedFrom'  => isset($_GET['dateModifiedFrom']) ? $_GET['dateModifiedFrom'] : '',
-            'dateModifiedTo'    => isset($_GET['dateModifiedTo']) ? $_GET['dateModifiedTo'] : ''
+            'dateFrom'          => (string) $dates['periodFrom'],
+            'dateTo'            => (string) $dates['periodTo'],
+            'dateAvailableFrom' => (string) $dates['availableFrom'],
+            'dateAvailableTo'   => (string) $dates['availableTo']
         );
     }
 }

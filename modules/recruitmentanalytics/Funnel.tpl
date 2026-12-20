@@ -66,7 +66,14 @@
                                 <select id="dateRangeQuarter" class="form-select form-select-sm" style="display:none;"></select>
                                 <select id="dateRangeMonth" class="form-select form-select-sm" style="display:none;"></select>
                             </div>
-                            <input type="hidden" name="dateRangeValue" id="dateRangeValue" value="<?php echo(htmlspecialchars($this->selectedFilters['dateRangeValue'])); ?>" />
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label small mb-0" for="dateFrom">Date From</label>
+                            <input type="date" name="dateFrom" id="dateFrom" class="form-control form-control-sm" value="<?php echo(htmlspecialchars($this->selectedFilters['dateFrom'])); ?>" />
+                        </div>
+                        <div class="col-auto">
+                            <label class="form-label small mb-0" for="dateTo">Date To</label>
+                            <input type="date" name="dateTo" id="dateTo" class="form-control form-control-sm" value="<?php echo(htmlspecialchars($this->selectedFilters['dateTo'])); ?>" />
                         </div>
                         <div class="col-auto">
                             <label class="form-label small mb-0" for="filterOwner">Owner</label>
@@ -133,14 +140,6 @@
                             <label class="form-label small mb-0" for="dateAvailableTo">Date Available To</label>
                             <input type="date" name="dateAvailableTo" id="dateAvailableTo" class="form-control form-control-sm" value="<?php echo(htmlspecialchars($this->selectedFilters['dateAvailableTo'])); ?>" />
                         </div>
-                        <div class="col-auto">
-                            <label class="form-label small mb-0" for="dateModifiedFrom">Date Modified From</label>
-                            <input type="date" name="dateModifiedFrom" id="dateModifiedFrom" class="form-control form-control-sm" value="<?php echo(htmlspecialchars($this->selectedFilters['dateModifiedFrom'])); ?>" />
-                        </div>
-                        <div class="col-auto">
-                            <label class="form-label small mb-0" for="dateModifiedTo">Date Modified To</label>
-                            <input type="date" name="dateModifiedTo" id="dateModifiedTo" class="form-control form-control-sm" value="<?php echo(htmlspecialchars($this->selectedFilters['dateModifiedTo'])); ?>" />
-                        </div>
                     </div>
 
                     <div class="mt-2">
@@ -181,123 +180,127 @@
                         });
                     })();
 
+                    /* Time Period: year > quarter > month shortcuts that fill
+                     * Date From / Date To. Only the two dates are sent; the
+                     * shortcut is rebuilt from them when the page loads. */
                     (function () {
-                        var years    = <?php echo(json_encode(!empty($this->filterOptions['dateModifiedPeriods']['years'])    ? $this->filterOptions['dateModifiedPeriods']['years']    : array())); ?>;
-                        var quarters = <?php echo(json_encode(!empty($this->filterOptions['dateModifiedPeriods']['quarters']) ? $this->filterOptions['dateModifiedPeriods']['quarters'] : array())); ?>;
-                        var months   = <?php echo(json_encode(!empty($this->filterOptions['dateModifiedPeriods']['months'])   ? $this->filterOptions['dateModifiedPeriods']['months']   : array())); ?>;
-                        var initialValue = <?php echo(json_encode($this->selectedFilters['dateRangeValue'])); ?>;
+                        var periods = <?php echo(json_encode(!empty($this->filterOptions['periods']) ? $this->filterOptions['periods'] : array())); ?>;
 
                         var yearSelect    = document.getElementById('dateRangeYear');
                         var quarterSelect = document.getElementById('dateRangeQuarter');
                         var monthSelect   = document.getElementById('dateRangeMonth');
-                        var hiddenInput   = document.getElementById('dateRangeValue');
+                        var fromInput     = document.getElementById('dateFrom');
+                        var toInput       = document.getElementById('dateTo');
 
-                        function extractYear(value) {
-                            var m = value.match(/^(?:year|quarter|month):(\d{4})/);
-                            return m ? m[1] : null;
-                        }
-                        function quarterOfMonth(value) {
-                            var m = value.match(/^month:\d{4}-(\d{2})$/);
-                            return m ? (Math.floor((parseInt(m[1], 10) - 1) / 3) + 1) : null;
-                        }
-                        function quarterNum(value) {
-                            var m = value.match(/^quarter:\d{4}-Q([1-4])$/);
-                            return m ? parseInt(m[1], 10) : null;
-                        }
-
-                        function fillSelect(select, options, placeholderLabel) {
+                        function fillSelect(select, items, placeholderLabel) {
                             select.innerHTML = '';
                             var placeholder = document.createElement('option');
                             placeholder.value = '';
                             placeholder.textContent = placeholderLabel;
                             select.appendChild(placeholder);
-                            options.forEach(function (period) {
+                            items.forEach(function (period, index) {
                                 var o = document.createElement('option');
-                                o.value = period.value;
+                                o.value = String(index);
                                 o.textContent = period.label;
                                 select.appendChild(o);
                             });
                         }
 
-                        function populateQuarters(year) {
-                            var filtered = quarters.filter(function (q) { return extractYear(q.value) === year; });
-                            fillSelect(quarterSelect, filtered, 'All year');
-                            quarterSelect.style.display = filtered.length ? '' : 'none';
-                            monthSelect.style.display = 'none';
-                            monthSelect.innerHTML = '';
+                        function picked(select, items) {
+                            return (select.value === '' || !items) ? null : items[parseInt(select.value, 10)];
+                        }
+                        function pickedYear()    { return picked(yearSelect, periods); }
+                        function pickedQuarter() { var y = pickedYear();    return y ? picked(quarterSelect, y.quarters) : null; }
+                        function pickedMonth()   { var q = pickedQuarter(); return q ? picked(monthSelect, q.months) : null; }
+
+                        function hide(select) {
+                            select.style.display = 'none';
+                            select.innerHTML = '';
                         }
 
-                        function populateMonths(year, qNum) {
-                            var filtered = months.filter(function (mo) {
-                                return extractYear(mo.value) === year && quarterOfMonth(mo.value) === qNum;
-                            });
-                            fillSelect(monthSelect, filtered, 'All quarter');
-                            monthSelect.style.display = filtered.length ? '' : 'none';
-                        }
-
-                        function updateHidden() {
-                            if (monthSelect.style.display !== 'none' && monthSelect.value) {
-                                hiddenInput.value = monthSelect.value;
-                            } else if (quarterSelect.style.display !== 'none' && quarterSelect.value) {
-                                hiddenInput.value = quarterSelect.value;
-                            } else if (yearSelect.value) {
-                                hiddenInput.value = yearSelect.value;
+                        function showQuarters() {
+                            var y = pickedYear();
+                            hide(monthSelect);
+                            if (y && y.quarters.length) {
+                                fillSelect(quarterSelect, y.quarters, 'All year');
+                                quarterSelect.style.display = '';
                             } else {
-                                hiddenInput.value = '';
+                                hide(quarterSelect);
                             }
                         }
 
-                        fillSelect(yearSelect, years, 'All time');
-
-                        yearSelect.addEventListener('change', function () {
-                            quarterSelect.style.display = 'none';
-                            monthSelect.style.display = 'none';
-                            quarterSelect.innerHTML = '';
-                            monthSelect.innerHTML = '';
-                            if (yearSelect.value) {
-                                populateQuarters(extractYear(yearSelect.value));
+                        function showMonths() {
+                            var q = pickedQuarter();
+                            if (q && q.months.length) {
+                                fillSelect(monthSelect, q.months, 'All quarter');
+                                monthSelect.style.display = '';
+                            } else {
+                                hide(monthSelect);
                             }
-                            updateHidden();
-                        });
+                        }
 
-                        quarterSelect.addEventListener('change', function () {
-                            monthSelect.style.display = 'none';
-                            monthSelect.innerHTML = '';
-                            if (quarterSelect.value) {
-                                populateMonths(extractYear(quarterSelect.value), quarterNum(quarterSelect.value));
-                            }
-                            updateHidden();
-                        });
+                        /* The deepest level picked decides the dates. */
+                        function applyPeriod() {
+                            var p = pickedMonth() || pickedQuarter() || pickedYear();
+                            fromInput.value = p ? p.from : '';
+                            toInput.value   = p ? p.to : '';
+                        }
 
-                        monthSelect.addEventListener('change', updateHidden);
+                        /* Show the shortcut that matches the dates exactly,
+                         * or "All time" when the dates are typed by hand. */
+                        function syncFromDates() {
+                            var f = fromInput.value, t = toInput.value;
+                            yearSelect.value = '';
+                            showQuarters();
+                            hide(quarterSelect);
+                            if (!f || !t) return;
 
-                        /* Restore the current filter (deepest level first) after a page reload. */
-                        if (initialValue) {
-                            var year = extractYear(initialValue);
-                            if (year) {
-                                yearSelect.value = 'year:' + year;
-                                populateQuarters(year);
+                            for (var yi = 0; yi < periods.length; yi++) {
+                                var y = periods[yi];
+                                if (f < y.from || t > y.to) continue;
+                                yearSelect.value = String(yi);
+                                showQuarters();
+                                if (y.from === f && y.to === t) return;
 
-                                if (/^quarter:/.test(initialValue)) {
-                                    quarterSelect.value = initialValue;
-                                    populateMonths(year, quarterNum(initialValue));
-                                } else if (/^month:/.test(initialValue)) {
-                                    var qNum = quarterOfMonth(initialValue);
-                                    quarterSelect.value = 'quarter:' + year + '-Q' + qNum;
-                                    populateMonths(year, qNum);
-                                    monthSelect.value = initialValue;
+                                for (var qi = 0; qi < y.quarters.length; qi++) {
+                                    var q = y.quarters[qi];
+                                    if (f < q.from || t > q.to) continue;
+                                    quarterSelect.value = String(qi);
+                                    showMonths();
+                                    if (q.from === f && q.to === t) return;
+
+                                    for (var mi = 0; mi < q.months.length; mi++) {
+                                        if (q.months[mi].from === f && q.months[mi].to === t) {
+                                            monthSelect.value = String(mi);
+                                            return;
+                                        }
+                                    }
                                 }
+                                break;
                             }
+
+                            /* No exact match: don't let the shortcut suggest one. */
+                            yearSelect.value = '';
+                            hide(quarterSelect);
+                            hide(monthSelect);
                         }
 
-                        updateHidden();
+                        fillSelect(yearSelect, periods, 'All time');
+
+                        yearSelect.addEventListener('change', function () { showQuarters(); applyPeriod(); });
+                        quarterSelect.addEventListener('change', function () { showMonths(); applyPeriod(); });
+                        monthSelect.addEventListener('change', applyPeriod);
+                        fromInput.addEventListener('change', syncFromDates);
+                        toInput.addEventListener('change', syncFromDates);
+
+                        syncFromDates();
                     })();
 /* Half-filled date ranges: leave both dates out of the URL */
                     (function () {
                         var form = document.getElementById('dateAvailableFrom').form;
                         var pairs = [
                             ['dateAvailableFrom', 'dateAvailableTo'],
-                            ['dateModifiedFrom',  'dateModifiedTo']
+                            ['dateFrom',          'dateTo']
                         ];
 
                         form.addEventListener('submit', function () {
@@ -330,7 +333,7 @@
         <div class="row g-3 mb-3">
             <div class="col-lg-6">
                 <div class="card h-100">
-                    <div class="card-header py-1 px-2 fw-semibold">Recruitment Conversion</div>
+                    <div class="card-header py-1 px-2 fw-semibold">Recruitment Funnel</div>
                     <div class="card-body p-2">
                         <?php echo($this->funnelChartHTML); ?>
                     </div>
@@ -373,7 +376,7 @@
                                 <?php foreach ($this->applicationsByRole as $data): ?>
                                 <tr>
                                     <td>
-                                        <a href="<?php echo(CATSUtility::getIndexName()); ?>?m=recruitmentanalytics&amp;a=funnel<?php if ($this->selectedFilters['companyID'] !== null): ?>&amp;companyID=<?php echo((int) $this->selectedFilters['companyID']); ?><?php endif; ?>&amp;jobOrderID=<?php echo((int) $data['jobOrderID']); ?>"><?php echo(htmlspecialchars($data['role'])); ?></a>
+                                        <a href="<?php echo(CATSUtility::getIndexName()); ?>?m=recruitmentanalytics&amp;a=funnel<?php if ($this->selectedFilters['companyID'] !== null): ?>&amp;companyID=<?php echo((int) $this->selectedFilters['companyID']); ?><?php endif; ?>&amp;jobOrderID=<?php echo((int) $data['jobOrderID']); ?><?php if ($this->selectedFilters['dateFrom'] !== '' && $this->selectedFilters['dateTo'] !== ''): ?>&amp;dateFrom=<?php echo(urlencode($this->selectedFilters['dateFrom'])); ?>&amp;dateTo=<?php echo(urlencode($this->selectedFilters['dateTo'])); ?><?php endif; ?>"><?php echo(htmlspecialchars($data['role'])); ?></a>
                                     </td>
                                     <td class="text-end"><?php echo((int) $data['count']); ?></td>
                                 </tr>
