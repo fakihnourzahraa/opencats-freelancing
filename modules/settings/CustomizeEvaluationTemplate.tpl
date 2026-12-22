@@ -215,6 +215,7 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                             window[<?php echo json_encode('criteriaName_' . $joID . '_' . $stageIdx . '_' . $criteriaIdx); ?>] = <?php echo json_encode($criterion['criteria_name']); ?>;
                             window[<?php echo json_encode('criteriaType_' . $joID . '_' . $stageIdx . '_' . $criteriaIdx); ?>] = <?php echo json_encode(isset($criterion['data_type']) ? $criterion['data_type'] : 'text'); ?>;
                             window[<?php echo json_encode('criteriaWeight_' . $joID . '_' . $stageIdx . '_' . $criteriaIdx); ?>] = <?php echo json_encode(evalTplWeight(isset($criterion['weight']) ? $criterion['weight'] : 0)); ?>;
+                            window[<?php echo json_encode('criteriaComment_' . $joID . '_' . $stageIdx . '_' . $criteriaIdx); ?>] = <?php echo !empty($criterion['allow_comment']) ? 'true' : 'false'; ?>;
                             window[<?php echo json_encode('criteriaScoreMax_' . $joID . '_' . $stageIdx . '_' . $criteriaIdx); ?>] = <?php echo json_encode(evalTplWeight(isset($criterion['score_max']) && $criterion['score_max'] !== null ? $criterion['score_max'] : EVAL_TPL_DEFAULT_SCORE_MAX)); ?>;
                             <?php endforeach; ?>
                             <?php endforeach; ?>
@@ -561,6 +562,16 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                 cancelCriteriaEdit_<?php echo $joID; ?>(stageIdx, criteriaIdx);
                             }
 
+                            /* IBC: "Comment" tick box - applies straight away (on
+                               Save Template), no pencil/edit step needed. */
+                            function setCriteriaComment_<?php echo $joID; ?>(stageIdx, criteriaIdx, allow) {
+                                var key = stageIdx + '_' + criteriaIdx;
+                                var stageName    = window['stageName_<?php echo $joID; ?>_' + stageIdx];
+                                var criteriaName = window['criteriaName_<?php echo $joID; ?>_' + key];
+                                window['criteriaComment_<?php echo $joID; ?>_' + key] = !!allow;
+                                appendCommand(<?php echo $joID; ?>, 'SETCRITERIACOMMENT ' + encodeURIComponent(stageName) + ' ' + encodeURIComponent(criteriaName) + ' ' + (allow ? '1' : '0'));
+                            }
+
                             function moveCriteriaUp_<?php echo $joID; ?>(stageIdx, criteriaIdx) {
                                 var row = document.getElementById('criteriaRow_<?php echo $joID; ?>_' + stageIdx + '_' + criteriaIdx);
                                 var prevRow = getVisiblePrevRow(row);
@@ -593,6 +604,8 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                 if (wBox) { wBox.value = '0'; wBox.disabled = true; }
                                 var mBox = document.getElementById('addCriteriaScoreMax_<?php echo $joID; ?>_' + stageIdx);
                                 if (mBox) { mBox.value = '<?php echo EVAL_TPL_DEFAULT_SCORE_MAX; ?>'; mBox.disabled = true; }
+                                var cBox = document.getElementById('addCriteriaComment_<?php echo $joID; ?>_' + stageIdx);
+                                if (cBox) { cBox.checked = false; }
                                 document.getElementById('addCriteriaInput_<?php echo $joID; ?>_' + stageIdx).focus();
                             }
 
@@ -622,6 +635,10 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                 window['criteriaType_<?php echo $joID; ?>_' + key] = dataType;
                                 window['criteriaWeight_<?php echo $joID; ?>_' + key] = String(weight);
                                 window['criteriaScoreMax_<?php echo $joID; ?>_' + key] = String(scoreMax);
+
+                                var commentBox  = document.getElementById('addCriteriaComment_<?php echo $joID; ?>_' + stageIdx);
+                                var allowComment = !!(commentBox && commentBox.checked);
+                                window['criteriaComment_<?php echo $joID; ?>_' + key] = allowComment;
 
                                 var tbody = document.getElementById('criteriaBody_<?php echo $joID; ?>_' + stageIdx);
                                 var row   = tbody.insertRow(tbody.rows.length);
@@ -727,10 +744,26 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                             'value="' + scoreMax + '" ' + (isScore ? '' : 'disabled="disabled" ') + '/>' +
                                     '</span>';
 
+                                var cellComment = row.insertCell(5);
+                                var rowCommentBox = document.createElement('input');
+                                rowCommentBox.type = 'checkbox';
+                                rowCommentBox.className = 'form-check-input';
+                                rowCommentBox.title = 'Evaluators can leave a comment on this criterion';
+                                rowCommentBox.id = 'criteriaCommentInput_<?php echo $joID; ?>_' + key;
+                                rowCommentBox.checked = allowComment;
+                                (function(si, ci) {
+                                    rowCommentBox.onclick = function() { setCriteriaComment_<?php echo $joID; ?>(si, ci, this.checked); };
+                                })(stageIdx, criteriaIdx);
+                                cellComment.appendChild(rowCommentBox);
+
                                 window['criteriaCount_<?php echo $joID; ?>_' + stageIdx]++;
 
                                 var stageName = window['stageName_<?php echo $joID; ?>_' + stageIdx];
                                 appendCommand(<?php echo $joID; ?>, 'ADDCRITERIA ' + encodeURIComponent(stageName) + ' ' + encodeURIComponent(name) + ' ' + encodeURIComponent(dataType) + ' ' + weight + ' ' + scoreMax);
+                                if (allowComment) {
+                                    /* Separate command so ADDCRITERIA's argument list stays as it was. */
+                                    appendCommand(<?php echo $joID; ?>, 'SETCRITERIACOMMENT ' + encodeURIComponent(stageName) + ' ' + encodeURIComponent(name) + ' 1');
+                                }
                                 hideAddCriteria_<?php echo $joID; ?>(stageIdx);
                                 recalcCriteriaShares_<?php echo $joID; ?>(stageIdx);
                             }
@@ -802,6 +835,7 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                             '<th align="left" width="70">Type</th>' +
                                             '<th align="left" width="80">Weight</th>' +
                                             '<th align="left" width="70">Max</th>' +
+                                            '<th align="left" width="70">Comment</th>' +
                                         '</tr></thead>' +
                                         '<tr class="evenTableRow" id="criteriaRow_<?php echo $joID; ?>_' + idx + '_0">' +
                                             '<td style="white-space:nowrap;">' +
@@ -845,6 +879,10 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                                     '<input type="text" class="form-control form-control-sm scoreMaxBox" id="criteriaScoreMaxInput_<?php echo $joID; ?>_' + idx + '_0" value="<?php echo EVAL_TPL_DEFAULT_SCORE_MAX; ?>" disabled="disabled" />' +
                                                 '</span>' +
                                             '</td>' +
+                                            '<td>' +
+                                                '<input type="checkbox" class="form-check-input" title="Evaluators can leave a comment on this criterion" id="criteriaCommentInput_<?php echo $joID; ?>_' + idx + '_0" ' +
+                                                    'onclick="setCriteriaComment_<?php echo $joID; ?>(' + idx + ', 0, this.checked);" />' +
+                                            '</td>' +
                                         '</tr>' +
                                         '<tbody id="criteriaBody_<?php echo $joID; ?>_' + idx + '"></tbody>' +
                                     '</table>' +
@@ -866,6 +904,7 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                         '<input id="addCriteriaWeight_<?php echo $joID; ?>_' + idx + '" type="text" class="form-control form-control-sm weightBox" value="0" title="Weight" disabled="disabled" />' +
                                         '<span class="small text-muted ms-1">Max</span>' +
                                         '<input id="addCriteriaScoreMax_<?php echo $joID; ?>_' + idx + '" type="text" class="form-control form-control-sm scoreMaxBox" value="<?php echo EVAL_TPL_DEFAULT_SCORE_MAX; ?>" title="Max score" disabled="disabled" />' +
+                                        '<label class="small text-muted ms-1" style="white-space:nowrap;"><input id="addCriteriaComment_<?php echo $joID; ?>_' + idx + '" type="checkbox" class="form-check-input" /> Comment</label>' +
                                         '<input type="button" class="btn btn-sm btn-primary" value="Add Criteria" onclick="doAddCriteria_<?php echo $joID; ?>(' + idx + ');"/>' +
                                         '<input type="button" class="btn btn-sm btn-outline-secondary" value="Cancel" onclick="hideAddCriteria_<?php echo $joID; ?>(' + idx + ');"/>' +
                                     '</div>';
@@ -961,6 +1000,7 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                                             <th align="left" width="70">Type</th>
                                                             <th align="left" width="80">Weight</th>
                                                             <th align="left" width="70">Max</th>
+                                                            <th align="left" width="70">Comment</th>
                                                         </tr>
                                                     </thead>
                                                     <?php foreach ($stage['criteria'] as $criteriaIdx => $criterion): ?>
@@ -1029,6 +1069,12 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                                                        <?php echo !$criterionIsScore ? 'disabled="disabled"' : ''; ?> />
                                                             </span>
                                                         </td>
+                                                        <td>
+                                                            <input type="checkbox" class="form-check-input" title="Evaluators can leave a comment on this criterion"
+                                                                   id="criteriaCommentInput_<?php echo $joID; ?>_<?php echo $stageIdx; ?>_<?php echo $criteriaIdx; ?>"
+                                                                   <?php echo !empty($criterion['allow_comment']) ? 'checked="checked"' : ''; ?>
+                                                                   onclick="setCriteriaComment_<?php echo $joID; ?>(<?php echo $stageIdx; ?>, <?php echo $criteriaIdx; ?>, this.checked);" />
+                                                        </td>
                                                     </tr>
                                                     <?php endforeach; ?>
                                                     <tbody id="criteriaBody_<?php echo $joID; ?>_<?php echo $stageIdx; ?>"></tbody>
@@ -1058,6 +1104,9 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                                     <span class="small text-muted ms-1">Max</span>
                                                     <input id="addCriteriaScoreMax_<?php echo $joID; ?>_<?php echo $stageIdx; ?>"
                                                            type="text" class="form-control form-control-sm scoreMaxBox" value="<?php echo EVAL_TPL_DEFAULT_SCORE_MAX; ?>" title="Max score" disabled="disabled" />
+                                                    <label class="small text-muted ms-1" style="white-space:nowrap;">
+                                                        <input id="addCriteriaComment_<?php echo $joID; ?>_<?php echo $stageIdx; ?>" type="checkbox" class="form-check-input" /> Comment
+                                                    </label>
                                                     <input type="button" class="btn btn-sm btn-primary" value="Add Criteria"
                                                            onclick="doAddCriteria_<?php echo $joID; ?>(<?php echo $stageIdx; ?>);" />
                                                     <input type="button" class="btn btn-sm btn-outline-secondary" value="Cancel"

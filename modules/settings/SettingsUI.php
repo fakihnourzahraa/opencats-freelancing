@@ -1852,6 +1852,23 @@ private function onCustomizeEvaluationTemplate()
                     }
                     break;
 
+                case 'SETCRITERIACOMMENT':
+                    // IBC: SETCRITERIACOMMENT stageName criteriaName 0|1
+                    if (!isset($args[3])) break;
+                    $stageName    = urldecode($args[1]);
+                    $criteriaName = urldecode($args[2]);
+                    $allowComment = (urldecode($args[3]) === '1');
+                    $stageID = $evalTemplate->getStageIDByName($templateID, $stageName);
+                    if ($stageID !== false)
+                    {
+                        $criteriaID = $evalTemplate->getCriteriaIDByName($stageID, $criteriaName);
+                        if ($criteriaID !== false)
+                        {
+                            $evalTemplate->setCriteriaAllowComment($criteriaID, $allowComment);
+                        }
+                    }
+                    break;
+
                 case 'DELETECRITERIA':
                     if (!isset($args[2])) break;
                     $stageName    = urldecode($args[1]);

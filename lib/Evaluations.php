@@ -364,7 +364,7 @@ class Evaluations
     {
         return $this->_db->getAllAssoc(sprintf(
             "SELECT instance_criteria_id, criteria_name, data_type, is_gradeable,
-                    position, weight, max_range
+                    position, weight, max_range, allow_comment
              FROM evaluation_instance_criteria
              WHERE instance_stage_id = %s
              ORDER BY position ASC, instance_criteria_id ASC",
@@ -374,7 +374,7 @@ class Evaluations
 
     public function addCriteria($instanceStageID, $criteriaName, $dataType = 'text',
                                 $position = null, $weight = 0, $isGradeable = 0,
-                                $maxRange = self::DEFAULT_MAX_RANGE)
+                                $maxRange = self::DEFAULT_MAX_RANGE, $allowComment = 0)
     {
         if (!in_array($dataType, self::$DATA_TYPES))
         {
@@ -389,17 +389,29 @@ class Evaluations
         $this->_db->query(sprintf(
             "INSERT INTO evaluation_instance_criteria
                 (instance_stage_id, criteria_name, data_type, is_gradeable,
-                 position, weight, max_range)
-             VALUES (%s, '%s', '%s', %s, %s, %s, %s)",
+                 position, weight, max_range, allow_comment)
+             VALUES (%s, '%s', '%s', %s, %s, %s, %s, %s)",
             (int) $instanceStageID,
             $this->_db->escapeString($criteriaName),
             $this->_db->escapeString($dataType),
             self::_deriveGradeable($dataType),
             (int) $position,
             $this->_sanitizeWeight($weight),
-            $this->_sanitizeMaxRange($maxRange)
+            $this->_sanitizeMaxRange($maxRange),
+            ($allowComment ? 1 : 0)
         ));
         return ($this->_db->getLastInsertID());
+    }
+
+    /* IBC: whether evaluators get a comment box for this criterion. */
+    public function setCriteriaAllowComment($instanceCriteriaID, $allowComment)
+    {
+        $this->_db->query(sprintf(
+            "UPDATE evaluation_instance_criteria SET allow_comment = %s
+             WHERE instance_criteria_id = %s",
+            ($allowComment ? 1 : 0),
+            (int) $instanceCriteriaID
+        ));
     }
 
     public function renameCriteria($instanceCriteriaID, $newName)
@@ -606,7 +618,10 @@ class Evaluations
         return (!empty($rs) ? $rs : false);
     }
 
-    public function saveCriteriaValue($evaluatorID, $instanceCriteriaID, $value, $grade = null)
+    /**
+     * @param string|null comment (IBC) - null leaves any saved comment as it is
+     */
+    public function saveCriteriaValue($evaluatorID, $instanceCriteriaID, $value, $grade = null, $comment = null)
     {
         $criterion = $this->_criteriaBelongsToEvaluator($evaluatorID, $instanceCriteriaID);
         if ($criterion === false)
@@ -629,10 +644,11 @@ class Evaluations
         if (!empty($rs))
         {
             $this->_db->query(sprintf(
-                "UPDATE evaluation_criteria_value SET value = '%s', grade = %s
+                "UPDATE evaluation_criteria_value SET value = '%s', grade = %s%s
                  WHERE value_id = %s",
                 $this->_db->escapeString($value),
                 ($grade === null ? 'NULL' : sprintf('%.2f', $grade)),
+                ($comment === null ? '' : ", comment = " . $this->_commentSQL($comment)),
                 (int) $rs['value_id']
             ));
         }
@@ -640,12 +656,13 @@ class Evaluations
         {
             $this->_db->query(sprintf(
                 "INSERT INTO evaluation_criteria_value
-                    (evaluator_id, instance_criteria_id, value, grade)
-                 VALUES (%s, %s, '%s', %s)",
+                    (evaluator_id, instance_criteria_id, value, grade, comment)
+                 VALUES (%s, %s, '%s', %s, %s)",
                 (int) $evaluatorID,
                 (int) $instanceCriteriaID,
                 $this->_db->escapeString($value),
-                ($grade === null ? 'NULL' : sprintf('%.2f', $grade))
+                ($grade === null ? 'NULL' : sprintf('%.2f', $grade)),
+                ($comment === null ? 'NULL' : $this->_commentSQL($comment))
             ));
         }
 
@@ -688,7 +705,8 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
 
         $criteriaRows = $this->_db->getAllAssoc(sprintf(
             "SELECT instance_stage_id, instance_criteria_id, criteria_name,
-                    data_type, is_gradeable, position, weight, max_range
+                    data_type, is_gradeable, position, weight, max_range,
+                    allow_comment
              FROM evaluation_instance_criteria
              WHERE instance_stage_id IN (%s)
              ORDER BY position ASC, instance_criteria_id ASC",
@@ -724,7 +742,8 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
                 'evaluator_id'   => (int) $row['evaluator_id'],
                 'evaluator_name' => $row['evaluator_name'],
                 'values'         => array(),
-                'grades'         => array()
+                'grades'         => array(),
+                'comments'       => array()
             );
 
             $evaluatorIDs[] = (int) $row['evaluator_id'];
@@ -735,7 +754,7 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
 
 
         $valueRows = $this->_db->getAllAssoc(sprintf(
-            "SELECT evaluator_id, instance_criteria_id, value, grade
+            "SELECT evaluator_id, instance_criteria_id, value, grade, comment
              FROM evaluation_criteria_value
              WHERE evaluator_id IN (%s)",
             implode(',', $evaluatorIDs)
@@ -754,6 +773,11 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
             if ($row['grade'] !== null)
             {
                 $stages[$i]['evaluators'][$j]['grades'][$criteriaID] = (float) $row['grade'];
+            }
+
+            if ($row['comment'] !== null && $row['comment'] !== '')
+            {
+                $stages[$i]['evaluators'][$j]['comments'][$criteriaID] = $row['comment'];
             }
         }
 
@@ -839,7 +863,8 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
 
                 $this->addCriteria(
                     $instanceStageID, $criterion['criteria_name'],
-                    $dataType, $position, $weight, 0, $maxRange
+                    $dataType, $position, $weight, 0, $maxRange,
+                    !empty($criterion['allow_comment'])
                 );
 
                 $existingCriteria[$criteriaKey] = true;
@@ -850,6 +875,13 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
         $this->touchInstance($instanceID);
 
         return $added;
+    }
+
+    /* IBC: a trimmed comment as SQL; an empty one is stored as NULL. */
+    private function _commentSQL($comment)
+    {
+        $comment = trim((string) $comment);
+        return ($comment === '') ? 'NULL' : "'" . $this->_db->escapeString($comment) . "'";
     }
 
     private function _nameKey($name)
@@ -907,6 +939,10 @@ fputcsv($out, array('Name', $title));
         {
             $label = $criterion['is_gradeable'] ? 'score' : 'text';
             $criteriaHeader[] = $criterion['criteria_name'] . ' (' . $label . ')';
+            if (!empty($criterion['allow_comment']))
+            {
+                $criteriaHeader[] = $criterion['criteria_name'] . ' (comment)';
+            }
         }
         fputcsv($out, $criteriaHeader);
 
@@ -924,6 +960,10 @@ fputcsv($out, array('Name', $title));
                 $row[] = $criterion['is_gradeable']
                     ? (isset($evaluator['grades'][$criteriaID]) ? $evaluator['grades'][$criteriaID] : '')
                     : (isset($evaluator['values'][$criteriaID]) ? $evaluator['values'][$criteriaID] : '');
+                if (!empty($criterion['allow_comment']))
+                {
+                    $row[] = isset($evaluator['comments'][$criteriaID]) ? $evaluator['comments'][$criteriaID] : '';
+                }
             }
             fputcsv($out, $row);
         }
@@ -937,6 +977,7 @@ public function writeStagePivotCSV($out, array $rows)
     $stageOrder      = array();  // stage_name => true, preserves first-seen order
     $stageCriteria   = array();  // stage_name => [criteria_name => 'Name (score|text)']
     $stageWeights    = array();  // stage_name => weight (from first candidate that has it)
+    $stageComments   = array();  // IBC: stage_name => [criteria_name => true] if any copy allows comments
 
     foreach ($rows as $r)
     {
@@ -965,6 +1006,10 @@ public function writeStagePivotCSV($out, array $rows)
                     $label = $criterion['is_gradeable'] ? 'score' : 'text';
                     $stageCriteria[$stageName][$name] = $name . ' (' . $label . ')';
                 }
+                if (!empty($criterion['allow_comment']))
+                {
+                    $stageComments[$stageName][$name] = true;
+                }
             }
         }
     }
@@ -983,6 +1028,10 @@ public function writeStagePivotCSV($out, array $rows)
         foreach ($criteriaNames as $name)
         {
             $header[] = $stageCriteria[$stageName][$name];
+            if (isset($stageComments[$stageName][$name]))
+            {
+                $header[] = $name . ' (comment)';
+            }
         }
         $header[] = 'Score';
         $header[] = 'Stage Score';
@@ -1008,6 +1057,10 @@ public function writeStagePivotCSV($out, array $rows)
                 foreach ($criteriaNames as $name)
                 {
                     $row[] = '';
+                    if (isset($stageComments[$stageName][$name]))
+                    {
+                        $row[] = '';
+                    }
                 }
                 $row[] = '';
                 $row[] = '';
@@ -1034,9 +1087,12 @@ public function writeStagePivotCSV($out, array $rows)
 
                 foreach ($criteriaNames as $name)
                 {
+                    $hasCommentCol = isset($stageComments[$stageName][$name]);
+
                     if (!isset($criteriaIDByName[$name]))
                     {
                         $row[] = '';
+                        if ($hasCommentCol) { $row[] = ''; }
                         continue;
                     }
 
@@ -1045,6 +1101,10 @@ public function writeStagePivotCSV($out, array $rows)
                     $row[] = $gradeableByName[$name]
                         ? (isset($evaluator['grades'][$criteriaID]) ? $evaluator['grades'][$criteriaID] : '')
                         : (isset($evaluator['values'][$criteriaID]) ? $evaluator['values'][$criteriaID] : '');
+                    if ($hasCommentCol)
+                    {
+                        $row[] = isset($evaluator['comments'][$criteriaID]) ? $evaluator['comments'][$criteriaID] : '';
+                    }
                 }
 
                 $evaluatorID    = $evaluator['evaluator_id'];

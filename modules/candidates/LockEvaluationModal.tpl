@@ -1,6 +1,6 @@
 <?php /* modules/candidates/LockEvaluationModal.tpl  IBC */ ?>
 
-<?php TemplateUtility::printModalHeader('Candidates', array(), ($this->isLocked ? 'Candidates: Unlock Evaluation' : 'Candidates: Lock Evaluation')); ?>
+<?php TemplateUtility::printModalHeader('Candidates', array(), (!empty($this->isLocked) ? 'Candidates: Unlock Evaluation' : 'Candidates: Lock Evaluation')); ?>
 
 <main class="container-fluid p-2">
 <?php if ($this->isFinishedMode): ?>
@@ -8,7 +8,7 @@
         parent.hidePopWin(false);
         parent.window.location.reload();
     </script>
-<?php elseif ($this->isLocked): ?>
+<?php elseif (!empty($this->isLocked)): ?>
     <form name="unlockEvaluationForm" method="post"
           action="<?php echo(CATSUtility::getIndexName()); ?>?m=candidates&amp;a=lockEvaluation">
         <input type="hidden" name="postback" value="postback" />

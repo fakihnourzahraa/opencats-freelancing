@@ -212,7 +212,7 @@
     (function () {
         var uniqueCount = 0;
 
-        window.renderEvaluatorBlock = function (instanceStageID, evaluatorID, evaluatorName, values, grades) {
+        window.renderEvaluatorBlock = function (instanceStageID, evaluatorID, evaluatorName, values, grades, comments) {
             var stage = window.CATSStages[instanceStageID];
             var container = document.getElementById('evaluatorsContainer_' + instanceStageID);
             var uid = 'uid' + (++uniqueCount);
@@ -229,6 +229,7 @@
 
             values = values || {};
             grades = grades || {};
+            comments = comments || {};
 
             function addHidden(form, name, value) {
                 var input = document.createElement('input');
@@ -493,6 +494,29 @@
 
                     labelEdit.appendChild(critScoreWrap);
 
+                    /* IBC: "Comment" option. The hidden field tells the server
+                       this criterion was on the form, so an unticked box
+                       (which posts nothing) still turns the option off. */
+                    var critCommentLabel = document.createElement('label');
+                    critCommentLabel.className = 'fieldLabelInline';
+                    critCommentLabel.style.whiteSpace = 'nowrap';
+                    var critCommentBox = document.createElement('input');
+                    critCommentBox.type = 'checkbox';
+                    critCommentBox.name = 'criteriaAllowComment[' + criterion.id + ']';
+                    critCommentBox.value = '1';
+                    critCommentBox.checked = !!criterion.allowComment;
+                    critCommentBox.setAttribute('form', criteriaFormID);
+                    critCommentLabel.appendChild(critCommentBox);
+                    critCommentLabel.appendChild(document.createTextNode(' Comment'));
+                    labelEdit.appendChild(critCommentLabel);
+
+                    var critCommentShown = document.createElement('input');
+                    critCommentShown.type = 'hidden';
+                    critCommentShown.name = 'criteriaCommentShown[' + criterion.id + ']';
+                    critCommentShown.value = '1';
+                    critCommentShown.setAttribute('form', criteriaFormID);
+                    labelEdit.appendChild(critCommentShown);
+
                     critTypeSelect.onchange = function () {
                         critScoreWrap.style.display = (critTypeSelect.value === 'score') ? '' : 'none';
                     };
@@ -513,9 +537,41 @@
                     stage.labelEdits.push(labelEdit);
                 }
 
+                /* IBC: optional comment box beside the answer, labelled
+                   "Comments:", for criteria whose "Comment" option is on. */
+                var commentInput = null;
+                if (criterion.allowComment) {
+                    var answerAndComment = document.createElement('div');
+                    answerAndComment.style.display = 'flex';
+                    answerAndComment.style.alignItems = 'flex-start';
+                    answerAndComment.style.gap = '8px';
+
+                    /* Two boxes share the row, so a text answer gets narrower. */
+                    if (field && field.tagName === 'TEXTAREA') { field.style.width = '260px'; }
+                    answerAndComment.appendChild(fieldWrap);
+
+                    var commentLabel = document.createElement('span');
+                    commentLabel.textContent = 'Comments:';
+                    commentLabel.style.whiteSpace = 'nowrap';
+                    commentLabel.style.paddingTop = '2px';
+                    answerAndComment.appendChild(commentLabel);
+
+                    commentInput = document.createElement('textarea');
+                    commentInput.name = 'comments[' + criterion.id + ']';
+                    commentInput.rows = 2;
+                    commentInput.style.width = '260px';
+                    commentInput.style.paddingLeft = '0';
+                    commentInput.style.marginLeft = '0';
+                    commentInput.value = comments[criterion.id] || '';
+                    answerAndComment.appendChild(commentInput);
+
+                    fieldWrap = answerAndComment;
+                }
+
                 addFieldRow(labelWrap, fieldWrap);
                 if (field) { fields.push(field); }
                 if (gradeInput) { fields.push(gradeInput); }
+                if (commentInput) { fields.push(commentInput); }
             });
 
             form.appendChild(table);
@@ -1009,6 +1065,7 @@
                             'weight'       => isset($c['weight']) ? (float) $c['weight'] : 0,
                             'maxRange'     => isset($c['max_range']) ? (float) $c['max_range'] : 5,
                             'sharePercent' => isset($c['sharePercent']) ? $c['sharePercent'] : null,
+                            'allowComment' => !empty($c['allow_comment']),
                         );
                     }, $stage['criteria'])); ?>
                 };
@@ -1020,11 +1077,12 @@
                             'name'   => $e['evaluator_name'],
                             'values' => (object) (isset($e['values']) ? $e['values'] : array()),
                             'grades' => (object) (isset($e['grades']) ? $e['grades'] : array()),
+                            'comments' => (object) (isset($e['comments']) ? $e['comments'] : array()),
                         );
                     }, $stage['evaluators'])); ?>;
 
                     evaluators.forEach(function (ev) {
-                        renderEvaluatorBlock(<?php echo $instanceStageID; ?>, ev.id, ev.name, ev.values, ev.grades);
+                        renderEvaluatorBlock(<?php echo $instanceStageID; ?>, ev.id, ev.name, ev.values, ev.grades, ev.comments);
                     });
                 })();
             </script>
@@ -1070,6 +1128,9 @@
                             <input id="addCriteriaMaxRange_<?php echo $instanceStageID; ?>" type="text" name="maxRange"
                                    class="inputbox weightBox" value="5" title="Max range (grade runs 0..this)" />
                         </span>
+                        <label class="fieldLabelInline" style="white-space:nowrap;">
+                            <input type="checkbox" name="allowComment" value="1" /> Comment
+                        </label>
                         <input type="submit" class="button" value="Add Criteria" />
                         <input type="button" class="button" value="Cancel"
                                onclick="hideEdit('addCriteriaLink_<?php echo $instanceStageID; ?>', 'addCriteriaArea_<?php echo $instanceStageID; ?>');" />

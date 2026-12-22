@@ -2052,16 +2052,18 @@ $this->_template->assign('statusOptions', $statusOptions);
         $statusRS = $pipelines->getStatusesForPicking();
         if ($selectedJobOrderID != -1)
         {
-            $pipelineData = ResultSetUtility::findRowByColumnValue(
+            /* findRowByColumnValue() returns the row's INDEX, not the row. */
+            $pipelineRowIndex = ResultSetUtility::findRowByColumnValue(
                 $pipelineRS,
                 'jobOrderID',
                 $selectedJobOrderID
             );
-            if ($pipelineData === false)
+            if ($pipelineRowIndex === false)
             {
                 CommonErrors::fatalModal(COMMONERROR_BADINDEX, $this, 'The specified pipeline entry could not be found.');
                 return;
             }
+            $pipelineData = $pipelineRS[$pipelineRowIndex];
 
             $selectedStatusID = $pipelineData['statusID'];
         }
@@ -3692,6 +3694,8 @@ $this->_template->assign('scorePercent', EvaluationScore::formatPercent($scoring
         $evaluatorName   = isset($_POST['evaluatorName'])   ? trim($_POST['evaluatorName'])   : '';
         $values          = (isset($_POST['values']) && is_array($_POST['values'])) ? $_POST['values'] : array();
         $grades          = (isset($_POST['grades']) && is_array($_POST['grades'])) ? $_POST['grades'] : array();
+        /* IBC: per-criterion comments, only posted for criteria that allow them. */
+        $comments        = (isset($_POST['comments']) && is_array($_POST['comments'])) ? $_POST['comments'] : array();
         $isAjax          = isset($_POST['ajax']) && $_POST['ajax'] == '1';
         if ($candidateID <= 0 || $instanceID <= 0 || $instanceStageID <= 0)
         {
@@ -3779,7 +3783,9 @@ $this->_template->assign('scorePercent', EvaluationScore::formatPercent($scoring
         {
             $value = isset($values[$instanceCriteriaID]) ? $values[$instanceCriteriaID] : '';
             $grade = isset($grades[$instanceCriteriaID]) ? $grades[$instanceCriteriaID] : null;
-            $evaluations->saveCriteriaValue((int) $evaluatorID, (int) $instanceCriteriaID, $value, $grade);
+            /* null = no comment box for this criterion, so leave any saved one alone. */
+            $comment = isset($comments[$instanceCriteriaID]) ? (string) $comments[$instanceCriteriaID] : null;
+            $evaluations->saveCriteriaValue((int) $evaluatorID, (int) $instanceCriteriaID, $value, $grade, $comment);
         }
         $evaluations->touchInstance($instanceID);
         if ($isAjax)
@@ -4022,6 +4028,20 @@ if (isset($_POST['criteriaWeight']) && is_array($_POST['criteriaWeight']))
                         $evaluations->setCriteriaMaxRange($criteriaID, $rawMaxRange);
                     }
                 }
+                /* IBC: "Comment" tick box. An unticked box posts nothing, so the
+                 * form also posts criteriaCommentShown[id] for every criterion
+                 * it showed, and only those are updated. */
+                if (isset($_POST['criteriaCommentShown']) && is_array($_POST['criteriaCommentShown']))
+                {
+                    $allowComments = (isset($_POST['criteriaAllowComment']) && is_array($_POST['criteriaAllowComment']))
+                        ? $_POST['criteriaAllowComment'] : array();
+                    foreach ($_POST['criteriaCommentShown'] as $rawID => $unused)
+                    {
+                        $criteriaID = (int) $rawID;
+                        if (!isset($owned[$criteriaID]) || isset($deleted[$criteriaID])) { continue; }
+                        $evaluations->setCriteriaAllowComment($criteriaID, isset($allowComments[$rawID]));
+                    }
+                }
                 break;
             case 'deleteStage':
                 if ($instanceStageID > 0)
@@ -4051,7 +4071,10 @@ if (isset($_POST['criteriaWeight']) && is_array($_POST['criteriaWeight']))
                 }
                 if ($instanceStageID > 0 && $criteriaName !== '')
                 {
-                    $evaluations->addCriteria($instanceStageID, $criteriaName, $dataType, null, $weight, 0, $maxRange);
+                    $evaluations->addCriteria(
+                        $instanceStageID, $criteriaName, $dataType, null, $weight, 0, $maxRange,
+                        $this->isChecked('allowComment', $_POST)
+                    );
                 }
                 break;
             case 'renameCriteria':

@@ -100,8 +100,8 @@ class EvaluationTemplate
                 $this->_db->query(sprintf(
                     "INSERT INTO evaluation_criteria
                         (stage_id, criteria_name, data_type, is_gradeable,
-                         position, weight, max_range)
-                    VALUES (%s, '%s', '%s', %s, %s, %s, %s)",
+                         position, weight, max_range, allow_comment)
+                    VALUES (%s, '%s', '%s', %s, %s, %s, %s, %s)",
                     (int) $newStageID,
 
                     $this->_db->escapeString($criterion['criteria_name']),
@@ -109,7 +109,8 @@ class EvaluationTemplate
                     self::_deriveGradeable($dataType),
                     (int) $criterion['position'],
                     $this->_sanitizeWeight(isset($criterion['weight']) ? $criterion['weight'] : 0),
-                    $this->_sanitizeMaxRange(isset($criterion['max_range']) ? $criterion['max_range'] : self::DEFAULT_MAX_RANGE)
+                    $this->_sanitizeMaxRange(isset($criterion['max_range']) ? $criterion['max_range'] : self::DEFAULT_MAX_RANGE),
+                    (!empty($criterion['allow_comment']) ? 1 : 0)
                 ));
             }
         }
@@ -130,7 +131,7 @@ class EvaluationTemplate
     {
         return $this->_db->getAllAssoc(sprintf(
             "SELECT criteria_id, criteria_name, data_type, is_gradeable, position,
-                    weight, max_range
+                    weight, max_range, allow_comment
              FROM evaluation_criteria
              WHERE stage_id = %s 
              ORDER BY position ASC",
@@ -224,7 +225,8 @@ class EvaluationTemplate
 
 
     public function addCriteria($stageID, $criteriaName, $position, $dataType = 'text',
-                                 $weight = 0, $isGradeable = 0, $maxRange = self::DEFAULT_MAX_RANGE)
+                                 $weight = 0, $isGradeable = 0, $maxRange = self::DEFAULT_MAX_RANGE,
+                                 $allowComment = 0)
     {
         if (!in_array($dataType, self::$DATA_TYPES))
         {
@@ -234,15 +236,16 @@ class EvaluationTemplate
         $this->_db->query(sprintf(
             "INSERT INTO evaluation_criteria
                 (stage_id,  criteria_name, data_type, is_gradeable,
-                 position, weight, max_range)
-             VALUES (%s, '%s', '%s', %s, %s, %s, %s)",
+                 position, weight, max_range, allow_comment)
+             VALUES (%s, '%s', '%s', %s, %s, %s, %s, %s)",
             (int) $stageID,
             $this->_db->escapeString($criteriaName),
             $this->_db->escapeString($dataType),
             self::_deriveGradeable($dataType),
             (int) $position,
             $this->_sanitizeWeight($weight),
-            $this->_sanitizeMaxRange($maxRange)
+            $this->_sanitizeMaxRange($maxRange),
+            ($allowComment ? 1 : 0)
         ));
         return ($this->_db->getLastInsertID());
     }
@@ -301,6 +304,17 @@ class EvaluationTemplate
             "UPDATE evaluation_criteria SET max_range = %s
             WHERE criteria_id = %s ",
             $this->_sanitizeMaxRange($maxRange),
+            (int) $criteriaID
+        ));
+    }
+
+    /* IBC: whether evaluators get a comment box for this criterion. */
+    public function setCriteriaAllowComment($criteriaID, $allowComment)
+    {
+        $this->_db->query(sprintf(
+            "UPDATE evaluation_criteria SET allow_comment = %s
+            WHERE criteria_id = %s ",
+            ($allowComment ? 1 : 0),
             (int) $criteriaID
         ));
     }
