@@ -1475,12 +1475,16 @@ $counterFilters = 0;
                         if ($isDateColumn)
                         {
 
+                            /* IBC: use the real date column when there is one.
+                             * Created/Modified also have a filterHaving, but that
+                             * is the date already formatted as MM-DD-YY text, and
+                             * DATE() can't read it - adding it as well (both
+                             * must match) made every "is equal to" return nothing. */
                             if (isset($this->_classColumns[$columnName]['filter']))
                             {
                                 $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') = ' . $this->_filterDateSQL($argument, $db) . ' ';
                             }
-
-                            if (isset($this->_classColumns[$columnName]['filterHaving']))
+                            else if (isset($this->_classColumns[$columnName]['filterHaving']))
                             {
                                 $havingSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filterHaving'] . ') = ' . $this->_filterDateSQL($argument, $db) . ' ';
                             }
@@ -1536,13 +1540,14 @@ $counterFilters = 0;
                             (strpos($this->_classColumns[$columnName]['filterTypes'], '=d>') !== false ||
                              strpos($this->_classColumns[$columnName]['filterTypes'], '=d<') !== false);
 
+                        /* Same as "is equal to": the real column when there
+                         * is one, the HAVING expression only otherwise. */
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
                             $betweenSQL = $this->_getBetweenSQL($this->_classColumns[$columnName]['filter'], $bounds, $isDateColumn, $db);
                             if ($betweenSQL !== '') $whereSQL_or[] = $betweenSQL;
                         }
-
-                        if (isset($this->_classColumns[$columnName]['filterHaving']))
+                        else if (isset($this->_classColumns[$columnName]['filterHaving']))
                         {
                             $betweenSQL = $this->_getBetweenSQL($this->_classColumns[$columnName]['filterHaving'], $bounds, $isDateColumn, $db);
                             if ($betweenSQL !== '') $havingSQL_or[] = $betweenSQL;
