@@ -256,9 +256,13 @@ $pipelinesRS = $pipelines->filterPipelineRows($pipelinesRS, $filterString, $colu
 if ($sortBy !== '' && $sortBy !== 'undefined')
 {
     $sorting = array();
+    /* IBC: the sort value arrives HTML-escaped (see $sortBy above); turn it
+     * back into the field name so extra fields with & or ' still sort.
+     * A candidate without a value for an extra field sorts as blank. */
+    $sortKey = htmlspecialchars_decode($sortBy, ENT_QUOTES);
     foreach ($pipelinesRS as $p)
     {
-        $sorting[] = $p[$sortBy];
+        $sorting[] = isset($p[$sortKey]) ? $p[$sortKey] : '';
     }
     if ($sortBy == 'ratingValue')
     {
@@ -266,7 +270,8 @@ if ($sortBy !== '' && $sortBy !== 'undefined')
     }
     else
     {
-        array_multisort($sorting, $sortDirection == 'desc' ? SORT_DESC : SORT_ASC , SORT_STRING, $pipelinesRS);
+        /* Natural, case-insensitive: "GPA 9" before "GPA 10", "b" next to "B". */
+        array_multisort($sorting, $sortDirection == 'desc' ? SORT_DESC : SORT_ASC , SORT_NATURAL | SORT_FLAG_CASE, $pipelinesRS);
     }
 }
 
@@ -401,15 +406,21 @@ if (!eval(Hooks::get('JO_AJAX_GET_PIPELINE'))) return;
         </th>
 
           <?php if (in_array('city', $visibleCols)): ?>
-        <th align="left" width="100" nowrap="nowrap">City</th>
+        <th align="left" width="100" nowrap="nowrap">
+            <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('city'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">City</a>
+        </th>
         <?php endif; ?>
 
         <?php if (in_array('zip', $visibleCols)): ?>
-        <th align="left" width="60" nowrap="nowrap">Zip</th>
+        <th align="left" width="60" nowrap="nowrap">
+            <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('zip'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">Zip</a>
+        </th>
         <?php endif; ?>
 
         <?php if (in_array('address', $visibleCols)): ?>
-        <th align="left" width="120" nowrap="nowrap">Address</th>
+        <th align="left" width="120" nowrap="nowrap">
+            <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('address'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">Address</a>
+        </th>
         <?php endif; ?>
         <th align="left" width="60" nowrap="nowrap">
             <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('dateCreatedInt'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">
@@ -477,7 +488,9 @@ if (!eval(Hooks::get('JO_AJAX_GET_PIPELINE'))) return;
         </th>
         <?php endif; ?>
         <?php if (in_array('canRelocate', $visibleCols)): ?>
-        <th align="left" width="80" nowrap="nowrap">Can Relocate</th>
+        <th align="left" width="80" nowrap="nowrap">
+            <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('canRelocate'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">Can Relocate</a>
+        </th>
         <?php endif; ?>
         <?php if (in_array('source', $visibleCols)): ?>
         <th align="left" width="100" nowrap="nowrap">
@@ -490,7 +503,9 @@ if (!eval(Hooks::get('JO_AJAX_GET_PIPELINE'))) return;
         </th>
         <?php endif; ?>
         <?php if (in_array('notes', $visibleCols)): ?>
-        <th align="left" width="200" nowrap="nowrap">Misc Notes</th>
+        <th align="left" width="200" nowrap="nowrap">
+            <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php printSortLink('notes'); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');">Misc Notes</a>
+        </th>
         <?php endif; ?>
         <?php if (in_array('dateAvailable', $visibleCols)): ?>
         <th align="left" width="70" nowrap="nowrap">
@@ -515,7 +530,12 @@ if (!eval(Hooks::get('JO_AJAX_GET_PIPELINE'))) return;
 <?php foreach ($allPipelineColumns as $colKey => $colLabel): ?>
     <?php if (in_array($colKey, $hardcodedCols)) continue; ?>
     <?php if (!in_array($colKey, $visibleCols)) continue; ?>
-    <th align="left" width="90" nowrap="nowrap"><?php echo htmlspecialchars($colLabel); ?></th>
+    <th align="left" width="90" nowrap="nowrap">
+        <?php /* IBC: extra-field columns sort too. The field name is a JS
+                 string inside an HTML attribute, so escape it for both. */
+              ob_start(); printSortLink(str_replace(array('\\', "'"), array('\\\\', "\\'"), $colKey)); $extraSortArgs = ob_get_clean(); ?>
+        <a href="javascript:void(0);" onclick="PipelineJobOrder_populate(<?php echo($jobOrderID); ?>, <?php echo($page); ?>, <?php echo($entriesPerPage); ?>, <?php echo htmlspecialchars($extraSortArgs, ENT_QUOTES); ?>, <?php if ($isPopup) echo(1); else echo(0); ?>, 'ajaxPipelineTable', '<?php echo($_SESSION['CATS']->getCookie()); ?>', 'ajaxPipelineTableIndicator', '<?php echo($indexFile); ?>');"><?php echo htmlspecialchars($colLabel); ?></a>
+    </th>
 <?php endforeach; ?>
 
 <?php if (!$isPopup): ?>
