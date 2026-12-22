@@ -43,8 +43,17 @@
 
             <script type="text/javascript">
                 $(document).ready(function() { 
-                    $("select option:last").attr("selected", "selected");
-                    showLastTemplate();
+                    var selectedTemplateID = <?php echo((int) $this->selectedTemplateID); ?>;
+                    if (selectedTemplateID > 0 && document.getElementById('editTable' + selectedTemplateID))
+                    {
+                        $("#titleSelect").val(String(selectedTemplateID));
+                        showTemplate(selectedTemplateID);
+                    }
+                    else
+                    {
+                        $("#titleSelect option:last").attr("selected", "selected");
+                        showLastTemplate();
+                    }
                 });
                 function showTemplate(templateID)
                 {
@@ -102,6 +111,18 @@
                             <input type="hidden" name="postback" value="postback" />
                             <input type="submit" value="Add a Template"  class="btn btn-sm btn-primary" />
                         </form>
+                        <?php if (!empty($this->statusesWithoutTemplate)): ?>
+                            <form method="post" action="<?php echo(CATSUtility::getIndexName()); ?>?m=settings&amp;a=addStatusEmailTemplate" class="d-inline-flex align-items-center gap-1 ms-2">
+                                <input type="hidden" name="postback" value="postback" />
+                                <select name="statusID" class="form-select form-select-sm w-auto" required>
+                                    <option value="">Choose a status&hellip;</option>
+                                    <?php foreach ($this->statusesWithoutTemplate as $status): ?>
+                                        <option value="<?php echo((int) $status['statusID']); ?>"><?php $this->_($status['status']); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="submit" value="Add Status Template" class="btn btn-sm btn-outline-primary" />
+                            </form>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <div class="row g-2 mb-2">
@@ -115,7 +136,7 @@
                                 </div>
                                 <div class="col-12 col-sm">
                                     <span id="selectorSpan">
-                                        <select id="titleSelect" onclick="showTemplate(this.value);" class="form-select form-select-sm">
+                                        <select id="titleSelect" onchange="showTemplate(this.value);" class="form-select form-select-sm">
                                             <?php foreach ($this->emailTemplatesRS as $data): ?>
                                                 <option value="<?php echo($data['emailTemplateID']); ?>"><?php echo(htmlspecialchars(emailTemplateDisplayTitle($data, $statusNames))); ?></option>
                                             <?php endforeach; ?>
@@ -164,7 +185,15 @@
                                                     </div>
                                                 </div>
                                                 <?php endif; ?>
-                                                
+                                                <?php if (preg_match('/^EMAIL_TEMPLATE_STATUSCHANGE_\d+$/', $data['emailTemplateTag'])): ?>
+                                                <div class="row g-2 mb-2">
+                                                    <div class="col-12 col-sm">
+                                                        <input type="hidden" name="id" value="<?php echo((int) $data['emailTemplateID']); ?>"/>
+                                                        <input type="submit" value="Delete Template" onclick="if (!confirm('Delete this status template? This status will use the general Status Changed template again.')) { return false; } this.form.action='<?php echo(CATSUtility::getIndexName()); ?>?m=settings&amp;a=deleteStatusEmailTemplate';" class="btn btn-sm btn-outline-danger" />
+                                                    </div>
+                                                </div>
+                                                <?php endif; ?>
+
                                                 <div class="row g-2 mb-2" style="vertical-align:top;">
                                                     <div class="col-12 col-sm">
                                                         <textarea name="messageText" <?php if ($data['disabled'] == 1) echo('disabled'); ?> id="messageText<?php echo($data['emailTemplateID']); ?>" rows="12" onclick="document.getElementById('selectorSpan').style.display='none'; document.getElementById('templateTitleSpan<?php echo($data['emailTemplateID']); ?>').style.display='';"  class="form-control form-control-sm"><?php echo($this->_($data['text'])); ?></textarea>

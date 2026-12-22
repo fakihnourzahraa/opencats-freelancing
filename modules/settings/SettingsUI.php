@@ -890,6 +890,28 @@ class SettingsUI extends UserInterface
                 }
                 break;
                 
+            case 'addStatusEmailTemplate':
+                if ($this->isPostBack())
+                {
+                    $this->addStatusEmailTemplate();
+                }
+                else
+                {
+                    CommonErrors::fatal(COMMONERROR_BADFIELDS, $this, 'Invalid request.');
+                }
+                break;
+
+            case 'deleteStatusEmailTemplate':
+                if ($this->isPostBack())
+                {
+                    $this->deleteStatusEmailTemplate();
+                }
+                else
+                {
+                    CommonErrors::fatal(COMMONERROR_BADFIELDS, $this, 'Invalid request.');
+                }
+                break;
+
             case 'deleteEmailTemplate':
                 if ($this->isPostBack())
                 {
@@ -965,11 +987,29 @@ class SettingsUI extends UserInterface
         $emailTemplates = new EmailTemplates();
         $emailTemplatesRS = $emailTemplates->getAll();
 
+        /* IBC: statuses that don't have their own template yet, for the
+         * "Add Status Template" picker. */
+        $pipelines = new Pipelines();
+        $statusTemplateIDs = $emailTemplates->getStatusChangeTemplateIDs();
+        $statusesWithoutTemplate = array();
+        foreach ($pipelines->getStatusesForPicking() as $status)
+        {
+            if (!isset($statusTemplateIDs[(int) $status['statusID']]))
+            {
+                $statusesWithoutTemplate[] = $status;
+            }
+        }
+
+        /* Template to open on load (after adding one); default is the last. */
+        $selectedTemplateID = isset($_GET['templateID']) ? (int) $_GET['templateID'] : 0;
+
         if (!eval(Hooks::get('SETTINGS_EMAIL_TEMPLATES'))) return;
 
         $this->_template->assign('active', $this);
         $this->_template->assign('subActive', 'Administration');
         $this->_template->assign('emailTemplatesRS', $emailTemplatesRS);
+        $this->_template->assign('statusesWithoutTemplate', $statusesWithoutTemplate);
+        $this->_template->assign('selectedTemplateID', $selectedTemplateID);
         $this->_template->display('./modules/settings/EmailTemplates.tpl');
     }
 
@@ -993,6 +1033,51 @@ class SettingsUI extends UserInterface
         $this->emailTemplates();
     }
     
+    /* IBC: adds a template for one status (starts from the general text). */
+    private function addStatusEmailTemplate()
+    {
+        if ($this->_realAccessLevel < ACCESS_LEVEL_SA)
+        {
+            CommonErrors::fatal(COMMONERROR_PERMISSION, $this);
+            return;
+        }
+
+        if (!$this->isRequiredIDValid('statusID', $_POST))
+        {
+            CommonErrors::fatal(COMMONERROR_BADINDEX, $this, 'Please choose a status.');
+        }
+
+        $emailTemplates = new EmailTemplates();
+        $templateID = $emailTemplates->addStatusChangeTemplate($_POST['statusID']);
+        if ($templateID < 1)
+        {
+            CommonErrors::fatal(COMMONERROR_RECORDERROR, $this, 'Failed to add template.');
+        }
+
+        CATSUtility::transferRelativeURI('m=settings&a=emailTemplates&templateID=' . (int) $templateID);
+    }
+
+    /* IBC: deletes a per-status template; that status goes back to the
+     * general Status Changed template. */
+    private function deleteStatusEmailTemplate()
+    {
+        if ($this->_realAccessLevel < ACCESS_LEVEL_SA)
+        {
+            CommonErrors::fatal(COMMONERROR_PERMISSION, $this);
+            return;
+        }
+
+        if (!$this->isRequiredIDValid('id', $_POST))
+        {
+            CommonErrors::fatal(COMMONERROR_BADINDEX, $this, 'Invalid template ID.');
+        }
+
+        $emailTemplates = new EmailTemplates();
+        $emailTemplates->deleteStatusChangeTemplate($_POST['id']);
+
+        CATSUtility::transferRelativeURI('m=settings&a=emailTemplates');
+    }
+
     private function addEmailTemplate()
     {
         if ($this->_realAccessLevel < ACCESS_LEVEL_SA)

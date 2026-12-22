@@ -33,6 +33,8 @@
         statusTriggersEmailMap[<?php echo((int) $statusData['statusID']); ?>] = <?php echo((int) $statusData['triggersEmail']); ?>;
     <?php endforeach; ?>
     var statusChangeTemplatesMap = <?php echo json_encode($this->statusChangeTemplatesMap); ?>;
+    /* IBC: '1' = e-mail off for that status (no own template and the general one is off). */
+    var statusEmailDisabledMap = <?php echo json_encode(isset($this->statusEmailDisabledMap) ? $this->statusEmailDisabledMap : new stdClass()); ?>;
     function CS_updateOriginalTemplate(statusID)
     {
         if (statusChangeTemplatesMap && statusChangeTemplatesMap[statusID] !== undefined) {
@@ -118,7 +120,10 @@
         }
 
         triggerEmailSpan.style.display = 'inline';
-        if (statusTriggersEmailMap[selectedStatusID] == 1 && emailIsDisabled.value == '0')
+        var statusEmailOff = (statusEmailDisabledMap[selectedStatusID] !== undefined)
+            ? statusEmailDisabledMap[selectedStatusID]
+            : emailIsDisabled.value;
+        if (statusTriggersEmailMap[selectedStatusID] == 1 && statusEmailOff == '0')
         {
             triggerEmail.checked = true;
         }

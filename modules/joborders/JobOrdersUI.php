@@ -1940,22 +1940,14 @@ private function _pipelineColumnMap()
             $replacementStrings,
             $statusChangeTemplate
         );
-         $statusChangeTemplatesMap = array();
-        foreach ($statusRS as $status)
-        {
-            $perStatusRS = $emailTemplates->getByTag(
-                'EMAIL_TEMPLATE_STATUSCHANGE_' . $status['statusID']
-            );
-            if (!empty($perStatusRS) && !empty($perStatusRS['textReplaced']))
-            {
-                $text = str_replace($stringsToFind, $replacementStrings, $perStatusRS['textReplaced']);
-            }
-            else
-            {
-                $text = $statusChangeTemplate;
-            }
-            $statusChangeTemplatesMap[$status['statusID']] = $text;
-        }
+        /* IBC: per-status message and e-mail on/off
+         * (see EmailTemplates::getStatusChangeMessages()). */
+        $statusChangeMessages = $emailTemplates->getStatusChangeMessages(
+            $statusRS, $statusChangeTemplate, $emailDisabled,
+            $stringsToFind, $replacementStrings
+        );
+        $statusChangeTemplatesMap = $statusChangeMessages['text'];
+        $statusEmailDisabledMap = $statusChangeMessages['disabled'];
 
         $this->_template->assign('candidateID', $candidateID);
         $this->_template->assign('pipelineData', $pipelineData);
@@ -1967,6 +1959,7 @@ private function _pipelineColumnMap()
         $this->_template->assign('isFinishedMode', false);
         $this->_template->assign('isJobOrdersMode', true);
         $this->_template->assign('statusChangeTemplatesMap', $statusChangeTemplatesMap);
+        $this->_template->assign('statusEmailDisabledMap', $statusEmailDisabledMap);
         if (!eval(Hooks::get('JO_ADD_ACTIVITY_CHANGE_STATUS'))) return;
 
         $this->_template->display(

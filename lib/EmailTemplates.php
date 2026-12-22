@@ -337,6 +337,137 @@ class EmailTemplates
         return $this->_db->getAllAssoc($sql);
     }
 
+    /* IBC: per-status "Status Changed" templates.
+     * Stored with tag EMAIL_TEMPLATE_STATUSCHANGE_<statusID>. CandidatesUI and
+     * JobOrdersUI changeStatus() use one when it exists and has text,
+     * otherwise the general EMAIL_TEMPLATE_STATUSCHANGE template. */
+
+    /**
+     * Status IDs that already have their own template.
+     *
+     * @return array statusID => emailTemplateID
+     */
+    public function getStatusChangeTemplateIDs()
+    {
+        $rs = $this->_db->getAllAssoc(
+            "SELECT email_template_id AS emailTemplateID, tag
+             FROM email_template
+             WHERE tag LIKE 'EMAIL\\_TEMPLATE\\_STATUSCHANGE\\_%'"
+        );
+
+        $ids = array();
+        foreach ($rs as $row)
+        {
+            if (preg_match('/^EMAIL_TEMPLATE_STATUSCHANGE_(\d+)$/', $row['tag'], $m))
+            {
+                $ids[(int) $m[1]] = (int) $row['emailTemplateID'];
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Creates the template for one status, starting from the general
+     * template's text and mail-merge fields. If the status already has one,
+     * nothing is added and the existing ID is returned.
+     *
+     * @param integer status ID
+     * @return integer email template ID, or -1 on failure
+     */
+    public function addStatusChangeTemplate($statusID)
+    {
+        $statusID = (int) $statusID;
+        if ($statusID <= 0)
+        {
+            return -1;
+        }
+
+        $existing = $this->getStatusChangeTemplateIDs();
+        if (isset($existing[$statusID]))
+        {
+            return $existing[$statusID];
+        }
+
+        $generic = $this->_db->getAssoc(
+            "SELECT text, possible_variables FROM email_template
+             WHERE tag = 'EMAIL_TEMPLATE_STATUSCHANGE'"
+        );
+        $text = isset($generic['text']) ? $generic['text'] : '';
+        $possibleVariables = !empty($generic['possible_variables'])
+            ? $generic['possible_variables']
+            : '%CANDSTATUS%%CANDOWNER%%CANDFIRSTNAME%%CANDFULLNAME%%CANDPREVSTATUS%%JBODCLIENT%%JBODTITLE%';
+
+        /* Title = tag; the E-Mail Templates page shows the status name. */
+        $tag = 'EMAIL_TEMPLATE_STATUSCHANGE_' . $statusID;
+        return $this->add($text, $tag, $tag, $possibleVariables);
+    }
+
+    /**
+     * Deletes a per-status template. Refuses any other kind of template,
+     * so the general Status Changed template can't be removed this way.
+     *
+     * @param integer email template ID
+     * @return boolean true if a row was deleted
+     */
+    public function deleteStatusChangeTemplate($templateID)
+    {
+        $this->_db->query(sprintf(
+            "DELETE FROM email_template
+             WHERE email_template_id = %s
+             AND tag LIKE 'EMAIL\\_TEMPLATE\\_STATUSCHANGE\\_%%'",
+            $this->_db->makeQueryInteger($templateID)
+        ));
+        return $this->_db->getAffectedRows() > 0;
+    }
+
+    /**
+     * IBC: the message and e-mail on/off state for each status in the
+     * Change Status window. Used by CandidatesUI and JobOrdersUI.
+     *
+     * - A status with its own template that is switched on ("Use this
+     *   Template") and has text uses it, and e-mail is on for it even when
+     *   the general Status Changed template is switched off.
+     * - A status with no template of its own, or whose template is switched
+     *   off or empty, uses the general template and follows its on/off.
+     * - If the mailer isn't configured, e-mail is off for every status
+     *   (getByTag() reports every template as disabled then).
+     *
+     * @param array statuses (each with 'statusID')
+     * @param string general template text, candidate fields already replaced
+     * @param string '1' if the general template is off, else '0'
+     * @param array placeholders to replace in per-status text
+     * @param array replacements for those placeholders
+     * @return array('text' => statusID => text, 'disabled' => statusID => '0'|'1')
+     */
+    public function getStatusChangeMessages($statusRS, $genericText,
+        $genericDisabled, $stringsToFind, $replacementStrings)
+    {
+        $result = array('text' => array(), 'disabled' => array());
+
+        foreach ($statusRS as $status)
+        {
+            $statusID = (int) $status['statusID'];
+            $perStatusRS = $this->getByTag('EMAIL_TEMPLATE_STATUSCHANGE_' . $statusID);
+
+            if (!empty($perStatusRS) &&
+                $perStatusRS['disabled'] != '1' &&
+                trim($perStatusRS['textReplaced']) !== '')
+            {
+                $result['text'][$statusID] = str_replace(
+                    $stringsToFind, $replacementStrings, $perStatusRS['textReplaced']
+                );
+                $result['disabled'][$statusID] = '0';
+            }
+            else
+            {
+                $result['text'][$statusID] = $genericText;
+                $result['disabled'][$statusID] = ($genericDisabled == '1') ? '1' : '0';
+            }
+        }
+
+        return $result;
+    }
+
     public function getAllCustom()
     {
         $sql = sprintf(
