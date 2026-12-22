@@ -805,10 +805,26 @@ class Pipelines
         {
             return array();
         }
+        /* IBC: file each value under the field's name as set up in
+         * Settings. The database matches names ignoring case and spaces at
+         * the ends, so a value saved as "test date" or "Test Date " belongs
+         * to "Test Date" - PHP array keys don't, so normalise them here. */
+        $canonical = array();
+        foreach ($this->getExtraFieldDefinitions() as $def)
+        {
+            $canonical[mb_strtolower(trim($def['field_name']))] = $def['field_name'];
+        }
         $indexed = array();
         foreach ($rs as $row)
         {
-            $indexed[$row['candidateID']][$row['field_name']] = $row['value'];
+            $key  = mb_strtolower(trim($row['field_name']));
+            $name = isset($canonical[$key]) ? $canonical[$key] : $row['field_name'];
+            /* A blank duplicate must not hide a real value. */
+            if (isset($indexed[$row['candidateID']][$name]) && trim((string) $row['value']) === '')
+            {
+                continue;
+            }
+            $indexed[$row['candidateID']][$name] = $row['value'];
         }
         return $indexed;
     }
@@ -846,7 +862,61 @@ private function isDateColumn($col)
     return $col === 'dateCreated'
         || $col === 'candidateDateCreated'
         || $col === 'dateModified'
-        || $col === 'dateAvailable';
+        || $col === 'dateAvailable'
+        || $this->isExtraFieldDateColumn($col);
+}
+
+/* IBC: candidate extra fields set up as dates (Settings > extra fields:
+ * date type, or the "date" filter type). Their values are always stored
+ * as MM-DD-YY, whatever the user's date format - unlike the built-in date
+ * columns above, which arrive already in the user's format. */
+private $_extraFieldDateColumns = null;
+
+/* IBC: an extra-field date as YYYY-MM-DD, or null if it isn't a date.
+ * Month first (how extra fields are saved), any of - / . between the
+ * parts, 2- or 4-digit year; YYYY-MM-DD is also accepted. Anything after
+ * the date (a time) is ignored. */
+private function extraFieldDateToISO($value)
+{
+    $value = trim((string) $value);
+    if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/', $value, $m))
+    {
+        list(, $year, $month, $day) = $m;
+    }
+    else if (preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/', $value, $m))
+    {
+        list(, $month, $day, $year) = $m;
+        if (strlen($year) === 2)
+        {
+            $year = ((int) $year < 70 ? '20' : '19') . $year;
+        }
+    }
+    else
+    {
+        return null;
+    }
+    if (!checkdate((int) $month, (int) $day, (int) $year))
+    {
+        return null;
+    }
+    return sprintf('%04d-%02d-%02d', $year, $month, $day);
+}
+
+private function isExtraFieldDateColumn($col)
+{
+    if ($this->_extraFieldDateColumns === null)
+    {
+        $this->_extraFieldDateColumns = array();
+        foreach ($this->getExtraFieldDefinitions() as $def)
+        {
+            $filterTypes = array_map('trim', preg_split('/[|,]/', (string) $def['filter_type']));
+            if ((int) $def['extra_field_type'] === EXTRA_FIELD_DATE || in_array('date', $filterTypes, true))
+            {
+                $this->_extraFieldDateColumns[$def['field_name']] = true;
+            }
+        }
+    }
+    return isset($this->_extraFieldDateColumns[$col]);
 }
 /**
  * Filters pipeline rows by a filter string ("column<op>value" tokens joined
@@ -954,8 +1024,21 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
 
     if ($isDateColumn)
     {
-        $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
-        $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
+        if ($this->isExtraFieldDateColumn($col))
+        {
+            /* Stored month first, but not always the same way (07-02-26,
+             * 07/02/26, 07-02-2026, 2026-07-02...). */
+            $fieldValue = $this->extraFieldDateToISO($fieldValue);
+            if ($fieldValue === null)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
+            $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
+        }
         /* IBC: a typed YYYY-MM-DD is accepted whatever the user's setting. */
         if (preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val)))
         {

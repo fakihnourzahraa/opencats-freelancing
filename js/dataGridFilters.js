@@ -383,8 +383,14 @@ filter.DefaultFilter.prototype.render = function() {
             return;
         }
 
-        /* Is in: pick from the known values. */
-        var dropOptions = filterDropDownRegistry[col] || null;
+        /* Is in: pick from the known values. IBC: on a job order's pipeline,
+         * offer the values that candidates in THIS pipeline actually have
+         * (filterIsInRegistry) - the general list (e.g. the saved Sources
+         * list) can miss typed-in values like "(none)". */
+        var isPipeline = (typeof window.isPipelineFilterPage !== 'undefined' && window.isPipelineFilterPage === true);
+        var dropOptions = (isPipeline && filterIsInRegistry[col] && filterIsInRegistry[col].length)
+            ? filterIsInRegistry[col]
+            : (filterDropDownRegistry[col] || null);
         if (dropOptions && dropOptions.length && op === "=in") {
             valueArea.appendChild(me.buildDropDownValueWidget(dropOptions, applyFilter));
             return;

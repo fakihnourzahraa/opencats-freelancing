@@ -1456,8 +1456,12 @@ $counterFilters = 0;
                 }
 
                 /* The / character works as an OR clause for filters, exclude url and web_site */
-                if((strpos($this->_classColumns[$columnName]['filter'], 'web_site') !== false) ||
-                   (strpos($this->_classColumns[$columnName]['filter'], 'url') !== false))
+                /* IBC: some columns (Status, the pipeline's Added) only have
+                 * 'filterHaving' - check before reading 'filter'. */
+                $filterExpression = isset($this->_classColumns[$columnName]['filter'])
+                    ? $this->_classColumns[$columnName]['filter'] : '';
+                if ((strpos($filterExpression, 'web_site') !== false) ||
+                    (strpos($filterExpression, 'url') !== false))
                 {
                     $arguments = array($argument);
                 }
