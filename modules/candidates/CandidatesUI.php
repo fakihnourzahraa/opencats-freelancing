@@ -3865,6 +3865,29 @@ $candidateID   = isset($_POST['candidateID']) ? (int) $_POST['candidateID'] : 0;
                 CommonErrors::fatal(COMMONERROR_BADINDEX, $this, 'Invalid stage ID.');
             }
         }
+        /* IBC: a criterion ID must belong to that stage too. Without this, a
+         * request could pair a stage from an unlocked evaluation with a
+         * criterion from a locked one, and rename, retype, move or delete
+         * it - getting around the lock check above. */
+        if ($instanceCriteriaID > 0)
+        {
+            $criterionInStage = false;
+            if ($instanceStageID > 0)
+            {
+                foreach ($evaluations->getCriteria($instanceStageID) as $ownedCriterion)
+                {
+                    if ((int) $ownedCriterion['instance_criteria_id'] === $instanceCriteriaID)
+                    {
+                        $criterionInStage = true;
+                        break;
+                    }
+                }
+            }
+            if (!$criterionInStage)
+            {
+                CommonErrors::fatal(COMMONERROR_BADINDEX, $this, 'Invalid criteria ID.');
+            }
+        }
         switch ($command)
         {
  
