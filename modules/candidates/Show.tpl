@@ -657,6 +657,7 @@ use OpenCATS\UI\CandidateDuplicateQuickActionMenu;
                             <?php if ($this->getUserAccessLevel('candidates.delete') >= ACCESS_LEVEL_DELETE): ?>
                                 <form method="post" action="<?php echo(CATSUtility::getIndexName()); ?>?m=candidates&amp;a=deleteEvaluation" style="display:inline;" onsubmit="return confirm(<?php echo !empty($evaluationData['is_locked']) ? '\'This evaluation is locked. Delete it anyway?\'' : '\'Delete this evaluation?\''; ?>);">
                                     <input type="hidden" name="postback" value="postback">
+                                    <input type="hidden" name="csrfToken" value="<?php echo htmlspecialchars($_SESSION['CATS']->getCSRFToken(), ENT_QUOTES, 'UTF-8'); ?>">
                                     <input type="hidden" name="candidateID" value="<?php echo Template::escapeAttr($this->candidateID); ?>">
                                     <input type="hidden" name="instanceID" value="<?php echo Template::escapeAttr($evaluationData['instance_id']); ?>">
                                     <input type="image" src="images/actions/delete.gif" width="16" height="16" class="absmiddle" alt="Delete Evaluation" title="Delete Evaluation">

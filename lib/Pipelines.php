@@ -902,6 +902,14 @@ private function extraFieldDateToISO($value)
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
 
+/* IBC: true for a real YYYY-MM-DD date (not 0000-00-00 or a blank). */
+private function isRealISODate($value)
+{
+    return is_string($value)
+        && preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $value, $m)
+        && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+}
+
 private function isExtraFieldDateColumn($col)
 {
     if ($this->_extraFieldDateColumns === null)
@@ -1051,6 +1059,12 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
                 : DATE_FORMAT_MMDDYY;
         }
         $val = DateUtility::convert('-', trim($val), $valDateFormat, DATE_FORMAT_YYYYMMDD);
+        /* IBC: a blank or unreadable date (convert() gives 0000-00-00)
+         * matches nothing, instead of every row. */
+        if (!$this->isRealISODate($fieldValue) || !$this->isRealISODate($val))
+        {
+            return false;
+        }
         switch ($op) {
             case '==':  return $fieldValue == $val;
             case '=d>': return $fieldValue >= $val;
@@ -1067,7 +1081,8 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
         $valDate   = preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val))
             ? DateTime::createFromFormat('Y-m-d', trim($val))
             : DateTime::createFromFormat('m-d-y', $val);
-        if (!$fieldDate || !$valDate) return true;
+        /* IBC: an unreadable date matches nothing (it used to match every row). */
+        if (!$fieldDate || !$valDate) return false;
         return $op === '=d>' ? $fieldDate >= $valDate : $fieldDate <= $valDate;
     }
 

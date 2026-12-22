@@ -1411,6 +1411,9 @@ $counterFilters = 0;
                 
                 $argument = urldecode(substr($data, $eqPos + $operatorLength));
                // $argument = urldecode(substr($data, strpos($data, '=') + 2));
+              /* IBC: the operator is read once here. The checks below compare
+               * against it, not against the whole token, so a value that
+               * happens to contain "==" or "=<" doesn't add other filters. */
               $op = substr($data, $eqPos, $operatorLength);
                 /* Is this a valid column? */
                 if (!isset($this->_classColumns[$columnName]))
@@ -1478,7 +1481,7 @@ $counterFilters = 0;
                 {
                     $argument = trim($argument);
 
-                    if (strpos($data, '=in') !== false)
+                    if ($op === '=in')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
@@ -1488,7 +1491,7 @@ $counterFilters = 0;
 
                     /* Is equal to (==) */
 /* Is equal to (==) */
-                    if (strpos($data, '==') !== false)
+                    if ($op === '==')
                     {
                         $isDateColumn = isset($this->_classColumns[$columnName]['filterTypes']) &&
                             (strpos($this->_classColumns[$columnName]['filterTypes'], '=d>') !== false ||
@@ -1539,7 +1542,7 @@ $counterFilters = 0;
                     
 
                     /* Contains (=~) */
-                    if (strpos($data, '=~') !== false)
+                    if ($op === '=~')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
@@ -1585,7 +1588,7 @@ $counterFilters = 0;
                     }
 
                     /* Is less than (=<) */
-                    if (strpos($data, '=<') !== false)
+                    if ($op === '=<')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
@@ -1599,7 +1602,7 @@ $counterFilters = 0;
                     }
 
                     /* Is greater than (=>) */
-                    if (strpos($data, '=>') !== false)
+                    if ($op === '=>')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
@@ -1613,7 +1616,7 @@ $counterFilters = 0;
                     }
 
                     /* Contains in list (=#) */
-                    if (strpos($data, '=#') !== false)
+                    if ($op === '=#')
                     {
                         /* This is in case you need to use eval to build a where or having clause with subselects. */
                         if (isset($this->_classColumns[$columnName]['filterRender=#']))
@@ -1663,7 +1666,7 @@ $counterFilters = 0;
                     }
 
                     /* Near Zipcode (=@) */
-                    if (strpos($data, '=@') !== false)
+                    if ($op === '=@')
                     {
                         /* Try to determine lat/lng of provided zipcode, if can't find abort. */
                         $parts = explode(',', $argument);
@@ -1700,14 +1703,14 @@ $counterFilters = 0;
                         // TODO:  Actual geographic search?
                     }
 
-                    if (strpos($data, '=d<') !== false)
+                    if ($op === '=d<')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
                             $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') <= ' . $this->_filterDateSQL($argument, $db) . ' ';
                         }
                     }
-                    if (strpos($data, '=d>') !== false)
+                    if ($op === '=d>')
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {

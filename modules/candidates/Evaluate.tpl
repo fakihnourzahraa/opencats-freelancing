@@ -1067,7 +1067,7 @@
                             'sharePercent' => isset($c['sharePercent']) ? $c['sharePercent'] : null,
                             'allowComment' => !empty($c['allow_comment']),
                         );
-                    }, $stage['criteria'])); ?>
+                    }, $stage['criteria']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>
                 };
 
                 (function () {
@@ -1079,7 +1079,7 @@
                             'grades' => (object) (isset($e['grades']) ? $e['grades'] : array()),
                             'comments' => (object) (isset($e['comments']) ? $e['comments'] : array()),
                         );
-                    }, $stage['evaluators'])); ?>;
+                    }, $stage['evaluators']), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
                     evaluators.forEach(function (ev) {
                         renderEvaluatorBlock(<?php echo $instanceStageID; ?>, ev.id, ev.name, ev.values, ev.grades, ev.comments);

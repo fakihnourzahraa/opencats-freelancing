@@ -152,7 +152,7 @@
                      * only offers that company's roles. The results still only
                      * change when Apply Filters is clicked. */
                     (function () {
-                        var allRoles      = <?php echo(json_encode($this->filterOptions['allJobOrders'])); ?>;
+                        var allRoles      = <?php echo(json_encode($this->filterOptions['allJobOrders'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>;
                         var companySelect = document.getElementById('filterCompany');
                         var roleSelect    = document.getElementById('filterRole');
 
@@ -184,7 +184,7 @@
                      * Date From / Date To. Only the two dates are sent; the
                      * shortcut is rebuilt from them when the page loads. */
                     (function () {
-                        var periods = <?php echo(json_encode(!empty($this->filterOptions['periods']) ? $this->filterOptions['periods'] : array())); ?>;
+                        var periods = <?php echo(json_encode(!empty($this->filterOptions['periods']) ? $this->filterOptions['periods'] : array(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>;
 
                         var yearSelect    = document.getElementById('dateRangeYear');
                         var quarterSelect = document.getElementById('dateRangeQuarter');

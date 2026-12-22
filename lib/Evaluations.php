@@ -606,7 +606,8 @@ class Evaluations
     private function _criteriaBelongsToEvaluator($evaluatorID, $instanceCriteriaID)
     {
         $rs = $this->_db->getAssoc(sprintf(
-            "SELECT eic.instance_criteria_id, eic.data_type, eic.max_range
+            "SELECT eic.instance_criteria_id, eic.data_type, eic.max_range,
+                    eic.allow_comment
              FROM evaluation_instance_criteria eic
              INNER JOIN evaluation_stage_evaluator ese
                      ON ese.instance_stage_id = eic.instance_stage_id
@@ -627,6 +628,13 @@ class Evaluations
         if ($criterion === false)
         {
             return false;
+        }
+
+        /* IBC: a comment is only saved for a criterion that has the
+         * Comment option on; for any other, leave what is stored alone. */
+        if (empty($criterion['allow_comment']))
+        {
+            $comment = null;
         }
 
         $maxRange = isset($criterion['max_range']) && is_numeric($criterion['max_range'])

@@ -208,7 +208,7 @@ class RecruitmentAnalyticsUI extends UserInterface
     {
         $filters = array();
 
-        $owner = isset($_GET['owner']) ? trim($_GET['owner']) : '';
+        $owner = $this->getTextParameter('owner');
 
         if ($owner !== '')
         {
@@ -225,21 +225,21 @@ class RecruitmentAnalyticsUI extends UserInterface
             $filters[] = 'jobOrder==' . rawurlencode($jobOrderID);
         }
 
-        $careerLevel = isset($_GET['careerLevel']) ? trim($_GET['careerLevel']) : '';
+        $careerLevel = $this->getTextParameter('careerLevel');
 
         if ($careerLevel !== '')
         {
             $filters[] = 'careerLevel==' . rawurlencode($careerLevel);
         }
 
-        $source = isset($_GET['source']) ? trim($_GET['source']) : '';
+        $source = $this->getTextParameter('source');
 
         if ($source !== '')
         {
             $filters[] = 'source==' . rawurlencode($source);
         }
 
-        $status = isset($_GET['status']) ? trim($_GET['status']) : '';
+        $status = $this->getTextParameter('status');
 
         if ($status !== '')
         {
@@ -261,7 +261,7 @@ class RecruitmentAnalyticsUI extends UserInterface
     private function getDateFilters()
     {
         $read = function ($key) {
-            $value = isset($_GET[$key]) ? trim($_GET[$key]) : '';
+            $value = $this->getTextParameter($key);
             return RecruitmentAnalytics::isISODate($value) ? $value : null;
         };
 
@@ -286,15 +286,24 @@ class RecruitmentAnalyticsUI extends UserInterface
         return $dates;
     }
 
+    /**
+     * A filter value from the URL as trimmed text. Anything that isn't a
+     * plain string (e.g. ?owner[]=x) counts as not set.
+     */
+    private function getTextParameter($key)
+    {
+        return (isset($_GET[$key]) && is_string($_GET[$key])) ? trim($_GET[$key]) : '';
+    }
+
     private function getSelectedFilterValues($companyID, $jobOrderID, $dates)
     {
         return array(
-            'owner'             => isset($_GET['owner']) ? $_GET['owner'] : '',
+            'owner'             => $this->getTextParameter('owner'),
             'companyID'         => $companyID,
             'jobOrderID'        => $jobOrderID,
-            'careerLevel'       => isset($_GET['careerLevel']) ? $_GET['careerLevel'] : '',
-            'source'            => isset($_GET['source']) ? $_GET['source'] : '',
-            'status'            => isset($_GET['status']) ? $_GET['status'] : '',
+            'careerLevel'       => $this->getTextParameter('careerLevel'),
+            'source'            => $this->getTextParameter('source'),
+            'status'            => $this->getTextParameter('status'),
             'dateFrom'          => (string) $dates['periodFrom'],
             'dateTo'            => (string) $dates['periodTo'],
             'dateAvailableFrom' => (string) $dates['availableFrom'],

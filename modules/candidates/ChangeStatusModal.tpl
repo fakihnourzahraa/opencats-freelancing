@@ -32,9 +32,9 @@
     <?php foreach ($this->statusRS as $statusData): ?>
         statusTriggersEmailMap[<?php echo((int) $statusData['statusID']); ?>] = <?php echo((int) $statusData['triggersEmail']); ?>;
     <?php endforeach; ?>
-    var statusChangeTemplatesMap = <?php echo json_encode($this->statusChangeTemplatesMap); ?>;
+    var statusChangeTemplatesMap = <?php echo json_encode($this->statusChangeTemplatesMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     /* IBC: '1' = e-mail off for that status (no own template and the general one is off). */
-    var statusEmailDisabledMap = <?php echo json_encode(isset($this->statusEmailDisabledMap) ? $this->statusEmailDisabledMap : new stdClass()); ?>;
+    var statusEmailDisabledMap = <?php echo json_encode(isset($this->statusEmailDisabledMap) ? $this->statusEmailDisabledMap : new stdClass(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     function CS_updateOriginalTemplate(statusID)
     {
         if (statusChangeTemplatesMap && statusChangeTemplatesMap[statusID] !== undefined) {
