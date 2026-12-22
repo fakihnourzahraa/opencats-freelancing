@@ -403,7 +403,6 @@ class Evaluations
         return ($this->_db->getLastInsertID());
     }
 
-    /* IBC: whether evaluators get a comment box for this criterion. */
     public function setCriteriaAllowComment($instanceCriteriaID, $allowComment)
     {
         $this->_db->query(sprintf(
@@ -630,8 +629,6 @@ class Evaluations
             return false;
         }
 
-        /* IBC: a comment is only saved for a criterion that has the
-         * Comment option on; for any other, leave what is stored alone. */
         if (empty($criterion['allow_comment']))
         {
             $comment = null;
@@ -885,7 +882,6 @@ public function getInstanceIDsFiledUnder($candidateID, $jobOrderID)
         return $added;
     }
 
-    /* IBC: a trimmed comment as SQL; an empty one is stored as NULL. */
     private function _commentSQL($comment)
     {
         $comment = trim((string) $comment);

@@ -1,16 +1,6 @@
 /*
  * Recruitment Analytics: bold value labels on bar charts.
  * Added for IBC.
- *
- * The shared js/charts.js builds every chart's options itself, so this
- * file does not touch it. It registers a Chart.js plugin that only acts
- * on charts whose JSON (from Charts::render) has "valueLabels": true.
- *
- * Optional JSON keys it reads:
- *   valueDecimals  number of decimals to show (default 0)
- *   percentages    if present, the label becomes "value (percent%)"
- *
- * Load it after js/chartjs/chart.umd.min.js and js/charts.js.
  */
 (function () {
     'use strict';

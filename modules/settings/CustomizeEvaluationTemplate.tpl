@@ -562,8 +562,6 @@ define('EVAL_TPL_DEFAULT_SCORE_MAX', 5);
                                 cancelCriteriaEdit_<?php echo $joID; ?>(stageIdx, criteriaIdx);
                             }
 
-                            /* IBC: "Comment" tick box - applies straight away (on
-                               Save Template), no pencil/edit step needed. */
                             function setCriteriaComment_<?php echo $joID; ?>(stageIdx, criteriaIdx, allow) {
                                 var key = stageIdx + '_' + criteriaIdx;
                                 var stageName    = window['stageName_<?php echo $joID; ?>_' + stageIdx];

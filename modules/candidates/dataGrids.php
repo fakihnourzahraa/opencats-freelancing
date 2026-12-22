@@ -74,6 +74,8 @@ class candidatesListByViewDataGrid extends CandidatesDataGrid
         if ($_SESSION['CATS']->getAccessLevel('export') >= ACCESS_LEVEL_SA)
         {
             $html .= $this->getInnerActionAreaItem('Export', CATSUtility::getIndexName().'?m=export&amp;a=exportByDataGrid');
+            /* IBC: most recent evaluation of each selected candidate. */
+            $html .= $this->getInnerActionAreaItem('Export Evaluations', CATSUtility::getIndexName().'?m=candidates&amp;a=exportEvaluationsForGrid');
         }
 
         $html .= parent::getInnerActionArea();
@@ -137,6 +139,8 @@ class candidatesSavedListByViewDataGrid extends CandidatesDataGrid
         if ($_SESSION['CATS']->getAccessLevel('export') >= ACCESS_LEVEL_SA)
         {
             $html .= $this->getInnerActionAreaItem('Export', CATSUtility::getIndexName().'?m=export&amp;a=exportByDataGrid');
+            /* IBC: most recent evaluation of each selected candidate. */
+            $html .= $this->getInnerActionAreaItem('Export Evaluations', CATSUtility::getIndexName().'?m=candidates&amp;a=exportEvaluationsForGrid');
         }
 
         $html .= parent::getInnerActionArea();

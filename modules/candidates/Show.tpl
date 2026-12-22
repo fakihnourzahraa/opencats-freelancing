@@ -615,6 +615,9 @@ use OpenCATS\UI\CandidateDuplicateQuickActionMenu;
 
             <div class="table-responsive"><table id="evaluationsTable" class="table table-sm table-striped table-hover align-middle mb-0 sortable">
                 <thead><tr>
+<?php if ($this->getUserAccessLevel('export') >= ACCESS_LEVEL_SA): ?>
+                    <th scope="col" style="width:20px;"><input type="checkbox" class="form-check-input" onclick="selectAll_evaluations(this)" title="Select all evaluations" aria-label="Select all evaluations"></th>
+<?php endif; ?>
                     <th scope="col">Title</th>
                     <th scope="col">Stages</th>
                     <th scope="col">Created</th>
@@ -625,6 +628,9 @@ use OpenCATS\UI\CandidateDuplicateQuickActionMenu;
 
                 <?php foreach ($this->evaluationsRS as $rowNumber => $evaluationData): ?>
                     <tr class="<?php TemplateUtility::printAlternatingRowClass($rowNumber); ?>">
+<?php if ($this->getUserAccessLevel('export') >= ACCESS_LEVEL_SA): ?>
+                        <td><input type="checkbox" class="form-check-input" name="checked_evaluations" value="<?php echo (int) $evaluationData['instance_id']; ?>" aria-label="Select evaluation"></td>
+<?php endif; ?>
                         <td>
                             <a href="<?php echo Template::escapeUrl(CATSUtility::getIndexName() . '?m=candidates&a=evaluate&candidateID=' . $this->candidateID . '&instanceID=' . $evaluationData['instance_id']); ?>">
                                 <?php $this->_($evaluationData['title']); ?>
@@ -667,6 +673,66 @@ use OpenCATS\UI\CandidateDuplicateQuickActionMenu;
                     </tr>
                 <?php endforeach; ?>
             </tbody></table></div>
+
+            <?php if ($this->getUserAccessLevel('export') >= ACCESS_LEVEL_SA && !empty($this->evaluationsRS)): ?>
+                <!-- IBC: export this candidate's evaluations (same as the job order page). -->
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <input class="form-check-input" type="checkbox" onclick="selectAll_evaluations(this)" title="Select all evaluations" aria-label="Select all evaluations">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Export evaluations">
+                        <button type="button" class="btn btn-outline-secondary" onclick="exportEvaluationsForCandidate()" title="Export the selected evaluations">Export</button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="exportAllEvaluationsForCandidate()" title="Export all of this candidate's evaluations">All</button>
+                    </div>
+                </div>
+                <script>
+                function selectAll_evaluations(el) {
+                    var boxes = document.querySelectorAll('input[name="checked_evaluations"], input[onclick^="selectAll_evaluations"]');
+                    for (var i = 0; i < boxes.length; i++) boxes[i].checked = el.checked;
+                }
+                function getSelected_evaluations() {
+                    var boxes = document.querySelectorAll('input[name="checked_evaluations"]:checked');
+                    var ids = [];
+                    for (var i = 0; i < boxes.length; i++) ids.push(boxes[i].value);
+                    return ids;
+                }
+                var evaluationsExportURL = <?php echo Template::escapeJs(CATSUtility::getIndexName() . '?m=candidates&a=exportEvaluations&candidateID=' . (int) $this->candidateID); ?>;
+                function exportEvaluationsForCandidate() {
+                    var ids = getSelected_evaluations();
+                    if (ids.length > 0) {
+                        downloadEvaluationsCSV(evaluationsExportURL + '&instanceIDs=' + serializeArray(ids));
+                    } else {
+                        alert('No data selected');
+                    }
+                }
+                function exportAllEvaluationsForCandidate() {
+                    downloadEvaluationsCSV(evaluationsExportURL + '&exportAll=1');
+                }
+                /* Fetch first: a message (nothing found, no permission) shows as
+                 * an alert instead of replacing the page. */
+                function downloadEvaluationsCSV(url) {
+                    fetch(url, { credentials: 'same-origin' })
+                        .then(function (response) {
+                            var type = response.headers.get('Content-Type') || '';
+                            if (type.indexOf('text/csv') === -1) {
+                                return response.text().then(function (text) {
+                                    alert((text || 'No evaluations found.').replace(/<[^>]*>/g, '').trim().substring(0, 300));
+                                });
+                            }
+                            return response.blob().then(function (blob) {
+                                var match = (response.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+                                var link = document.createElement('a');
+                                var blobURL = window.URL.createObjectURL(blob);
+                                link.href = blobURL;
+                                link.download = match ? match[1] : 'evaluations.csv';
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                window.URL.revokeObjectURL(blobURL);
+                            });
+                        })
+                        .catch(function () { alert('Export failed. Please try again.'); });
+                }
+                </script>
+            <?php endif; ?>
 
             <?php if ($this->getUserAccessLevel('candidates.edit') >= ACCESS_LEVEL_EDIT): ?>
                 <!-- POST rather than a link: this creates a row, and a link would

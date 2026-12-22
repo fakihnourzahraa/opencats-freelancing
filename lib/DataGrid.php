@@ -981,9 +981,6 @@ $counterFilters = 0;
             {
                 $counterFilters++;
 
-                /* IBC: a column already being filtered stays in the list, so
-                 * it can be filtered again (combined with OR, see above). */
-
                 if (isset($data['filterDescription']))
                 {
                     echo '<span class="filterArea">', $data['filterDescription'], '</span>';
@@ -1031,9 +1028,6 @@ $counterFilters = 0;
                             $filterOperatorHuman = ' is empty';
                             break;
                     }
-
-                    /* IBC: the remove link and the edit box act on this one
-                     * filter only, not on every filter of the column. */
                     $filterAreaJS = '\'filterArea' . $md5InstanceName . '\'';
                     $columnJS = 'urlDecode(\'' . urlencode($index) . '\')';
                     echo '<span class="filterArea" data-filter-value="', htmlspecialchars($filterValue), '">';
@@ -1046,7 +1040,7 @@ $counterFilters = 0;
                     }
                     else if ($filterOperator === '=bt')
                     {
-                        /* IBC: a between filter shows its two bounds. */
+                        /* a between filter shows its two bounds. */
                         $bounds = explode('~', $filterValue, 2);
                         $betweenChangeJS = 'var s = this.parentNode, b = s.getElementsByTagName(\'input\'), v = b[0].value + \'~\' + b[1].value; '
                             . 'replaceOneFilter(' . $filterAreaJS . ', ' . $columnJS . ', \'=bt\', s.getAttribute(\'data-filter-value\'), v); '
@@ -1267,15 +1261,6 @@ $counterFilters = 0;
      * @return void
      */
     /**
-     * IBC: SQL for an "is between" filter: "expression >= from AND
-     * expression <= to". Either bound may be empty. Dates are read in the
-     * user's date format, like the other date filters.
-     */
-    /**
-     * IBC: SQL for a date typed into a filter box. Accepts the user's own
-     * format (DD-MM-YY or MM-DD-YY, with a 2- or 4-digit year) and also
-     * YYYY-MM-DD, whatever the user's setting.
-     *
      * @param string date as typed
      * @param DatabaseConnection
      * @return string SQL expression giving a DATE
@@ -1298,13 +1283,6 @@ $counterFilters = 0;
         return 'STR_TO_DATE(' . $db->makeQueryString($date) . ', \'' . $format . '\')';
     }
 
-    /**
-     * IBC: "<expression> <op> <number>" for the number filters, leaving out
-     * rows with nothing entered. MySQL would otherwise read a blank as 0,
-     * so "Current Pay is greater than 0" matched everyone with no pay.
-     * Blanks are found with "is empty" instead. Compares as text first so
-     * a real 0 in a numeric column still counts.
-     */
     private function _numberCompareSQL($expression, $op, $argument, $db)
     {
         return '(CAST(' . $expression . ' AS CHAR) <> \'\' AND '
@@ -1338,7 +1316,7 @@ $counterFilters = 0;
             {
                 $parts[] = $expression . ' <= ' . $db->makeQueryDouble($to);
             }
-            /* IBC: a blank is not "between" anything (see _numberCompareSQL()). */
+            /* a blank is not "between" anything (see _numberCompareSQL()). */
             if (!empty($parts))
             {
                 array_unshift($parts, 'CAST(' . $expression . ' AS CHAR) <> \'\'');
@@ -1385,11 +1363,6 @@ $counterFilters = 0;
             $filterStrings = explode(',', $this->_parameters['filter']);
             $columnName = '';
 
-            /* IBC: filters on the same column are combined with OR (e.g.
-             * Interview Stage is Applied OR Interview Stage is First
-             * Interview); different columns with AND, as before. A
-             * "between" is a single filter (=bt), so its two bounds stay
-             * together. */
             $whereFilterGroups = array();
             $havingFilterGroups = array();
 
@@ -1411,9 +1384,6 @@ $counterFilters = 0;
                 
                 $argument = urldecode(substr($data, $eqPos + $operatorLength));
                // $argument = urldecode(substr($data, strpos($data, '=') + 2));
-              /* IBC: the operator is read once here. The checks below compare
-               * against it, not against the whole token, so a value that
-               * happens to contain "==" or "=<" doesn't add other filters. */
               $op = substr($data, $eqPos, $operatorLength);
                 /* Is this a valid column? */
                 if (!isset($this->_classColumns[$columnName]))
@@ -1459,8 +1429,6 @@ $counterFilters = 0;
                 }
 
                 /* The / character works as an OR clause for filters, exclude url and web_site */
-                /* IBC: some columns (Status, the pipeline's Added) only have
-                 * 'filterHaving' - check before reading 'filter'. */
                 $filterExpression = isset($this->_classColumns[$columnName]['filter'])
                     ? $this->_classColumns[$columnName]['filter'] : '';
                 if ((strpos($filterExpression, 'web_site') !== false) ||
@@ -1500,7 +1468,7 @@ $counterFilters = 0;
                         if ($isDateColumn)
                         {
 
-                            /* IBC: use the real date column when there is one.
+                            /* use the real date column when there is one.
                              * Created/Modified also have a filterHaving, but that
                              * is the date already formatted as MM-DD-YY text, and
                              * DATE() can't read it - adding it as well (both
@@ -1549,10 +1517,6 @@ $counterFilters = 0;
                             $whereSQL_or[] = $this->_classColumns[$columnName]['filter'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
                         }
 
-                        /* IBC: a column whose HAVING value is markup (e.g. the
-                         * Status link) can name the visible text to search in
-                         * 'filterHavingContains', so "contains" doesn't match
-                         * the hidden URL or title attribute. */
                         if (isset($this->_classColumns[$columnName]['filterHavingContains']))
                         {
                             $havingSQL_or[] = $this->_classColumns[$columnName]['filterHavingContains'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
@@ -1562,10 +1526,6 @@ $counterFilters = 0;
                             $havingSQL_or[] = $this->_classColumns[$columnName]['filterHaving'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
                         }
                     }
-
-                    /* IBC: Is between (=bt) - one filter row's two bounds,
-                     * written "from~to", so they stay together (AND) while
-                     * other rows on the same column are combined with OR. */
                     if ($op === '=bt')
                     {
                         $bounds = explode('~', $argument, 2);

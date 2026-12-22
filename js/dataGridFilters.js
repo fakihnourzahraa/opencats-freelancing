@@ -827,6 +827,5 @@ function applyRangeFilter(filterAreaID, filterCounter, instanceName, columnName)
         tokens.push({ col: columnName, op: "=e", val: "" });
     }
 
-    /* IBC: replaces only this row's values (see filter.setRowTokens()). */
     filter.setRowTokens(instanceName, filter.rowKey(filterAreaID, filterCounter), tokens);
 }

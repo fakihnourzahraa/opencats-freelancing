@@ -987,8 +987,6 @@ class SettingsUI extends UserInterface
         $emailTemplates = new EmailTemplates();
         $emailTemplatesRS = $emailTemplates->getAll();
 
-        /* IBC: statuses that don't have their own template yet, for the
-         * "Add Status Template" picker. */
         $pipelines = new Pipelines();
         $statusTemplateIDs = $emailTemplates->getStatusChangeTemplateIDs();
         $statusesWithoutTemplate = array();
@@ -1033,7 +1031,6 @@ class SettingsUI extends UserInterface
         $this->emailTemplates();
     }
     
-    /* IBC: adds a template for one status (starts from the general text). */
     private function addStatusEmailTemplate()
     {
         if ($this->_realAccessLevel < ACCESS_LEVEL_SA)
@@ -1057,8 +1054,6 @@ class SettingsUI extends UserInterface
         CATSUtility::transferRelativeURI('m=settings&a=emailTemplates&templateID=' . (int) $templateID);
     }
 
-    /* IBC: deletes a per-status template; that status goes back to the
-     * general Status Changed template. */
     private function deleteStatusEmailTemplate()
     {
         if ($this->_realAccessLevel < ACCESS_LEVEL_SA)
@@ -1853,7 +1848,6 @@ private function onCustomizeEvaluationTemplate()
                     break;
 
                 case 'SETCRITERIACOMMENT':
-                    // IBC: SETCRITERIACOMMENT stageName criteriaName 0|1
                     if (!isset($args[3])) break;
                     $stageName    = urldecode($args[1]);
                     $criteriaName = urldecode($args[2]);

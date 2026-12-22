@@ -192,30 +192,11 @@ class Candidates
             $history->storeHistoryNew(DATA_ITEM_CANDIDATE, $candidateID);
         }
 
-        /* IBC: every new candidate starts at the first Interview Stage. */
         $this->initializeInterviewStage($candidateID, $enteredBy);
 
         return $candidateID;
     }
 
-    /**
-     * IBC: sets a new candidate's Interview Stage to the first option of
-     * the Interview Stage field (Applied), and records it in
-     * extra_field_history so the candidate shows in the analytics from the
-     * day they are added.
-     *
-     * The stage is read from the field's settings rather than written
-     * here, so renaming or reordering stages in Settings needs no code
-     * change. Nothing happens if the field doesn't exist or has no options.
-     *
-     * When a user is logged in, ExtraFields::setValue() records the
-     * history itself. Otherwise (the careers page) it is recorded here
-     * under the candidate's entered-by user.
-     *
-     * The add form posts its extra fields right after this; a blank
-     * Interview Stage from that form must not erase Applied, so the field
-     * is marked to be kept if posted blank.
-     */
     private function initializeInterviewStage($candidateID, $enteredBy)
     {
         $fieldName = 'Interview Stage';
@@ -2152,9 +2133,6 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerWidth'   => 140,
                                      'exportable' => false,
                                      'filterHaving'  => 'lastStatus',
-                                     /* IBC: "contains" searches the status name only -
-                                      * the text between the link's last '>' and '</a>' -
-                                      * not the URL or the job order title around it. */
                                      'filterHavingContains' => 'SUBSTRING_INDEX(SUBSTRING_INDEX(lastStatus, \'</a>\', 1), \'>\', -1)',
                                      'filterTypes'   => '=in=~'),
 

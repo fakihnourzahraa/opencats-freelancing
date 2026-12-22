@@ -805,10 +805,6 @@ class Pipelines
         {
             return array();
         }
-        /* IBC: file each value under the field's name as set up in
-         * Settings. The database matches names ignoring case and spaces at
-         * the ends, so a value saved as "test date" or "Test Date " belongs
-         * to "Test Date" - PHP array keys don't, so normalise them here. */
         $canonical = array();
         foreach ($this->getExtraFieldDefinitions() as $def)
         {
@@ -866,16 +862,9 @@ private function isDateColumn($col)
         || $this->isExtraFieldDateColumn($col);
 }
 
-/* IBC: candidate extra fields set up as dates (Settings > extra fields:
- * date type, or the "date" filter type). Their values are always stored
- * as MM-DD-YY, whatever the user's date format - unlike the built-in date
- * columns above, which arrive already in the user's format. */
+
 private $_extraFieldDateColumns = null;
 
-/* IBC: an extra-field date as YYYY-MM-DD, or null if it isn't a date.
- * Month first (how extra fields are saved), any of - / . between the
- * parts, 2- or 4-digit year; YYYY-MM-DD is also accepted. Anything after
- * the date (a time) is ignored. */
 private function extraFieldDateToISO($value)
 {
     $value = trim((string) $value);
@@ -902,7 +891,7 @@ private function extraFieldDateToISO($value)
     return sprintf('%04d-%02d-%02d', $year, $month, $day);
 }
 
-/* IBC: true for a real YYYY-MM-DD date (not 0000-00-00 or a blank). */
+
 private function isRealISODate($value)
 {
     return is_string($value)
@@ -926,15 +915,7 @@ private function isExtraFieldDateColumn($col)
     }
     return isset($this->_extraFieldDateColumns[$col]);
 }
-/**
- * Filters pipeline rows by a filter string ("column<op>value" tokens joined
- * by commas).
- *
- * IBC: filters on the same column are combined with OR (e.g. Interview
- * Stage is in Applied, Interview Stage is in First Interview); different
- * columns with AND, as before. "Is between" is one filter (=bt, value
- * "from~to"), so its two bounds stay together.
- */
+
 public function filterPipelineRows($pipelinesRS, $filterString, $columnMap, $valuesAreLocaleFormatted = true)
 {
     if ($filterString === '')
@@ -1006,8 +987,6 @@ public function filterPipelineRows($pipelinesRS, $filterString, $columnMap, $val
  */
 private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $valuesAreLocaleFormatted)
 {
-    /* IBC: "from~to" = at or after "from" AND at or before "to"; either
-     * bound may be empty. Uses the same tests as the single bounds. */
     if ($op === '=bt')
     {
         $bounds = explode('~', $val, 2);
@@ -1047,7 +1026,6 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
             $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
             $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
         }
-        /* IBC: a typed YYYY-MM-DD is accepted whatever the user's setting. */
         if (preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val)))
         {
             $valDateFormat = DATE_FORMAT_YYYYMMDD;
@@ -1059,8 +1037,6 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
                 : DATE_FORMAT_MMDDYY;
         }
         $val = DateUtility::convert('-', trim($val), $valDateFormat, DATE_FORMAT_YYYYMMDD);
-        /* IBC: a blank or unreadable date (convert() gives 0000-00-00)
-         * matches nothing, instead of every row. */
         if (!$this->isRealISODate($fieldValue) || !$this->isRealISODate($val))
         {
             return false;
@@ -1077,11 +1053,9 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
     {
         if ($fieldValue === '' || $fieldValue === null) return false;
         $fieldDate = DateTime::createFromFormat('m-d-y', $fieldValue);
-        /* IBC: also accept a typed YYYY-MM-DD. */
         $valDate   = preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val))
             ? DateTime::createFromFormat('Y-m-d', trim($val))
             : DateTime::createFromFormat('m-d-y', $val);
-        /* IBC: an unreadable date matches nothing (it used to match every row). */
         if (!$fieldDate || !$valDate) return false;
         return $op === '=d>' ? $fieldDate >= $valDate : $fieldDate <= $valDate;
     }
@@ -1092,10 +1066,6 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
         case '=in':
         case '==': return $fieldValue == $val;
         case '=~': return strpos($fieldValue, $val) !== false;
-        /* IBC: numbers compare as numbers, read the way MySQL reads them on
-         * the candidates page: the leading number, or 0 if the value doesn't
-         * start with one ("450 USD" = 450, "current $" = 0). A blank is not
-         * greater or less than anything (use "is empty"). */
         case '=>':  if (trim((string) $fieldValue) === '') return false;
                     return (float) $fieldValue >= (float) $val;
         case '=<':  if (trim((string) $fieldValue) === '') return false;

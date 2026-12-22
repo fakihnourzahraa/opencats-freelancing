@@ -344,9 +344,6 @@ class JobOrdersUI extends UserInterface
                 }
                 $this->listByView();
                 break;
-            /* IBC: pipeline CSV exports. Same rule as OpenCATS's own CSV
-             * export (modules/export/ExportUI.php): Site Administrator and
-             * above only. */
             case 'exportPipeline':
                 if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
                 {

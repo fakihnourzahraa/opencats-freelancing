@@ -196,7 +196,7 @@ case 'evaluate':
                 $this->onEvaluationExport();
                 break;
             case 'exportEvaluations':
-                if ($this->getUserAccessLevel('candidates.edit') < ACCESS_LEVEL_EDIT)
+                if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
                 {
                     header('Content-Type: text/plain; charset=utf-8');
                     die('Invalid user level for action.');
@@ -204,7 +204,7 @@ case 'evaluate':
                 $this->exportEvaluations();
                 break;
             case 'exportEvaluationsForGrid':
-                if ($this->getUserAccessLevel('candidates.edit') < ACCESS_LEVEL_EDIT)
+                if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
                 {
                     header('Content-Type: text/plain; charset=utf-8');
                     die('Invalid user level for action.');
@@ -2128,8 +2128,6 @@ $this->_template->assign('statusOptions', $statusOptions);
         );
 
         if (!eval(Hooks::get('CANDIDATE_ADD_ACTIVITY_CHANGE_STATUS'))) return;
-        /* IBC: per-status message and e-mail on/off
-         * (see EmailTemplates::getStatusChangeMessages()). */
         $statusChangeMessages = $emailTemplates->getStatusChangeMessages(
             $statusRS, $statusChangeTemplate, $emailDisabled,
             $stringsToFind, $replacementStrings
@@ -3368,6 +3366,80 @@ $this->_template->assign('statusOptions', $statusOptions);
             'm=candidates&a=show&candidateID=' . $candidateID
         );
     }
+    private function exportEvaluations()
+    {
+        $candidateID = isset($_GET['candidateID']) ? (int) $_GET['candidateID'] : 0;
+        $exportAll   = isset($_GET['exportAll']) && $_GET['exportAll'] == '1';
+
+        if ($candidateID <= 0)
+        {
+            header('Content-Type: text/plain; charset=utf-8');
+            die('Invalid input.');
+        }
+
+        $candidateData = null;
+        if (!CandidateAuthorization::canAccessCandidate($candidateID, $candidateData) || empty($candidateData))
+        {
+            header('Content-Type: text/plain; charset=utf-8');
+            die('Invalid candidate.');
+        }
+        $candidateName = trim($candidateData['firstName'] . ' ' . $candidateData['lastName']);
+
+        $evaluations  = new Evaluations();
+        $allInstances = $evaluations->getInstancesForCandidateScored($candidateID);
+
+        if ($exportAll)
+        {
+            $instances = $allInstances;
+        }
+        else
+        {
+            $decoded = isset($_GET['instanceIDs']) && is_string($_GET['instanceIDs'])
+                ? json_decode(urldecode($_GET['instanceIDs']), true)
+                : null;
+            $instanceIDs = is_array($decoded) ? array_map('intval', $decoded) : array();
+
+            if (empty($instanceIDs))
+            {
+                header('Content-Type: text/plain; charset=utf-8');
+                die('No evaluations selected.');
+            }
+
+            /* Only this candidate's own evaluations, whatever IDs were sent. */
+            $instances = array_values(array_filter($allInstances, function ($row) use ($instanceIDs) {
+                return in_array((int) $row['instance_id'], $instanceIDs, true);
+            }));
+        }
+
+        if (empty($instances))
+        {
+            header('Content-Type: text/plain; charset=utf-8');
+            die('No evaluations found for this candidate.');
+        }
+
+        $filenameSafe = preg_replace('/[^A-Za-z0-9_\-]+/', '_', $candidateName);
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="evaluations_' . $filenameSafe . '.csv"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $out = fopen('php://output', 'w');
+        fputcsv($out, array('Title', 'Score'));
+        foreach ($instances as $instance)
+        {
+            fputcsv($out, array($instance['title'], $instance['scorePercent']));
+        }
+        foreach ($instances as $instance)
+        {
+            fputcsv($out, array());
+            fputcsv($out, array());
+            $evaluations->writeInstanceCSV($out, (int) $instance['instance_id'], $candidateName);
+        }
+        fclose($out);
+        exit;
+    }
+
     private function exportEvaluationsForGrid()
 {
     $dataGrid = DataGrid::getFromRequest();
@@ -3694,7 +3766,6 @@ $this->_template->assign('scorePercent', EvaluationScore::formatPercent($scoring
         $evaluatorName   = isset($_POST['evaluatorName'])   ? trim($_POST['evaluatorName'])   : '';
         $values          = (isset($_POST['values']) && is_array($_POST['values'])) ? $_POST['values'] : array();
         $grades          = (isset($_POST['grades']) && is_array($_POST['grades'])) ? $_POST['grades'] : array();
-        /* IBC: per-criterion comments, only posted for criteria that allow them. */
         $comments        = (isset($_POST['comments']) && is_array($_POST['comments'])) ? $_POST['comments'] : array();
         $isAjax          = isset($_POST['ajax']) && $_POST['ajax'] == '1';
         if ($candidateID <= 0 || $instanceID <= 0 || $instanceStageID <= 0)
@@ -3871,10 +3942,6 @@ $candidateID   = isset($_POST['candidateID']) ? (int) $_POST['candidateID'] : 0;
                 CommonErrors::fatal(COMMONERROR_BADINDEX, $this, 'Invalid stage ID.');
             }
         }
-        /* IBC: a criterion ID must belong to that stage too. Without this, a
-         * request could pair a stage from an unlocked evaluation with a
-         * criterion from a locked one, and rename, retype, move or delete
-         * it - getting around the lock check above. */
         if ($instanceCriteriaID > 0)
         {
             $criterionInStage = false;
@@ -4028,9 +4095,6 @@ if (isset($_POST['criteriaWeight']) && is_array($_POST['criteriaWeight']))
                         $evaluations->setCriteriaMaxRange($criteriaID, $rawMaxRange);
                     }
                 }
-                /* IBC: "Comment" tick box. An unticked box posts nothing, so the
-                 * form also posts criteriaCommentShown[id] for every criterion
-                 * it showed, and only those are updated. */
                 if (isset($_POST['criteriaCommentShown']) && is_array($_POST['criteriaCommentShown']))
                 {
                     $allowComments = (isset($_POST['criteriaAllowComment']) && is_array($_POST['criteriaAllowComment']))
@@ -4140,7 +4204,6 @@ private function onLockEvaluation()
     }
     $evaluations = new Evaluations();
     $this->_requireEvaluation($evaluations, $instanceID, $candidateID);
-    /* IBC: the same dialog locks and unlocks. */
     $unlock = (isset($_POST['lockAction']) && $_POST['lockAction'] === 'unlock');
     if ($unlock)
     {
