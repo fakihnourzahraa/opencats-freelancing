@@ -344,16 +344,22 @@ class JobOrdersUI extends UserInterface
                 }
                 $this->listByView();
                 break;
+            /* IBC: pipeline CSV exports. Same rule as OpenCATS's own CSV
+             * export (modules/export/ExportUI.php): Site Administrator and
+             * above only. */
             case 'exportPipeline':
+                if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
+                {
+                    CommonErrors::fatal(COMMONERROR_PERMISSION, $this, 'Invalid user level for action.');
+                }
                 $this->exportPipeline();
                 break;
-           case 'exportPipelineEvaluations':
-                $this->exportPipelineEvaluations();
-                break;
-           case 'exportPipeline':
-                $this->exportPipeline();
-                break;
-           case 'exportPipelineEvaluations':
+
+            case 'exportPipelineEvaluations':
+                if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
+                {
+                    CommonErrors::fatal(COMMONERROR_PERMISSION, $this, 'Invalid user level for action.');
+                }
                 $this->exportPipelineEvaluations();
                 break;
         }
