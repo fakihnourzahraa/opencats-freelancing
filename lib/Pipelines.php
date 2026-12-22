@@ -1092,12 +1092,14 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
         case '=in':
         case '==': return $fieldValue == $val;
         case '=~': return strpos($fieldValue, $val) !== false;
-        /* IBC: numbers compare as numbers (as strings, "10" < "9"). */
-        /* IBC: a blank is not greater or less than anything (use "is empty"). */
+        /* IBC: numbers compare as numbers, read the way MySQL reads them on
+         * the candidates page: the leading number, or 0 if the value doesn't
+         * start with one ("450 USD" = 450, "current $" = 0). A blank is not
+         * greater or less than anything (use "is empty"). */
         case '=>':  if (trim((string) $fieldValue) === '') return false;
-                    return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue >= (float) $val : $fieldValue >= $val;
+                    return (float) $fieldValue >= (float) $val;
         case '=<':  if (trim((string) $fieldValue) === '') return false;
-                    return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue <= (float) $val : $fieldValue <= $val;
+                    return (float) $fieldValue <= (float) $val;
         case '=e': return $fieldValue === '' || $fieldValue === null;
         default:    return true;
     }
