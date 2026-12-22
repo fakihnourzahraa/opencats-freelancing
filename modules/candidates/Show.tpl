@@ -651,11 +651,11 @@ use OpenCATS\UI\CandidateDuplicateQuickActionMenu;
                         <td class="text-nowrap">
                             <?php if ($this->getUserAccessLevel('candidates.edit') >= ACCESS_LEVEL_EDIT): ?>
                                 <a href="#" onclick="showPopWin(<?php echo Template::escapeJsAttr(CATSUtility::getIndexName() . '?m=candidates&a=lockEvaluation&candidateID=' . $this->candidateID . '&instanceID=' . $evaluationData['instance_id']); ?>, 400, 260, null); return false;">
-                                    <img src="images/<?php echo !empty($evaluationData['is_locked']) ? 'key.png' : 'actions/edit.gif'; ?>" width="16" height="16" class="absmiddle" alt="<?php echo !empty($evaluationData['is_locked']) ? 'Locked' : 'Lock Evaluation'; ?>" title="<?php echo !empty($evaluationData['is_locked']) ? 'Locked' : 'Lock Evaluation'; ?>">
+                                    <img src="images/<?php echo !empty($evaluationData['is_locked']) ? 'key.png' : 'actions/edit.gif'; ?>" width="16" height="16" class="absmiddle" alt="<?php echo !empty($evaluationData['is_locked']) ? 'Locked - click to unlock' : 'Lock Evaluation'; ?>" title="<?php echo !empty($evaluationData['is_locked']) ? 'Locked - click to unlock' : 'Lock Evaluation'; ?>">
                                 </a>
                             <?php endif; ?>
-                            <?php if ($this->getUserAccessLevel('candidates.delete') >= ACCESS_LEVEL_DELETE && empty($evaluationData['is_locked'])): ?>
-                                <form method="post" action="<?php echo(CATSUtility::getIndexName()); ?>?m=candidates&amp;a=deleteEvaluation" style="display:inline;" onsubmit="return confirm('Delete this evaluation?');">
+                            <?php if ($this->getUserAccessLevel('candidates.delete') >= ACCESS_LEVEL_DELETE): ?>
+                                <form method="post" action="<?php echo(CATSUtility::getIndexName()); ?>?m=candidates&amp;a=deleteEvaluation" style="display:inline;" onsubmit="return confirm(<?php echo !empty($evaluationData['is_locked']) ? '\'This evaluation is locked. Delete it anyway?\'' : '\'Delete this evaluation?\''; ?>);">
                                     <input type="hidden" name="postback" value="postback">
                                     <input type="hidden" name="candidateID" value="<?php echo Template::escapeAttr($this->candidateID); ?>">
                                     <input type="hidden" name="instanceID" value="<?php echo Template::escapeAttr($evaluationData['instance_id']); ?>">

@@ -802,7 +802,8 @@
         <?php if ($this->isLocked): ?>
             <div class="warning" style="margin-bottom:10px;">
                 <img src="images/key.png" width="16" height="16" border="0" class="absmiddle" alt="" />&nbsp;This
-                evaluation is locked. It is read-only and cannot be unlocked.
+                evaluation is locked and read-only. To edit it, unlock it from the
+                candidate's page (key icon in the Evaluations list).
             </div>
         <?php endif; ?>
 

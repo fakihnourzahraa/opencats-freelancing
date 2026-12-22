@@ -3363,7 +3363,7 @@ $this->_template->assign('statusOptions', $statusOptions);
         /* Cascades by hand through stages, criteria, evaluators and values. */
         $evaluations->deleteInstance($instanceID);
         CATSUtility::transferRelativeURI(
-            'cats=candidates&action=show&candidateID=' . $candidateID
+            'm=candidates&a=show&candidateID=' . $candidateID
         );
     }
     private function exportEvaluationsForGrid()
@@ -4107,21 +4107,6 @@ CATSUtility::transferRelativeURI(
     $this->_template->assign('isFinishedMode',  false);
     $this->_template->display('./modules/candidates/LockEvaluationModal.tpl');
 }
-private function _autoLockEvaluationsForStatus($candidateID, $jobOrderID, $statusID)
-{
-    if ($statusID != PIPELINE_STATUS_NOTINCONSIDERATION || $jobOrderID <= 0)
-    {
-        return;
-    }
-    $evaluations = new Evaluations();
-    foreach ($evaluations->getInstanceIDsFiledUnder($candidateID, $jobOrderID) as $instanceID)
-    {
-        if (!$evaluations->isLocked($instanceID))
-        {
-            $evaluations->setLocked($instanceID, 1, $this->_userID);
-        }
-    }
-}
 private function onLockEvaluation()
 {
     $candidateID = isset($_POST['candidateID']) ? (int) $_POST['candidateID'] : 0;
@@ -4132,8 +4117,27 @@ private function onLockEvaluation()
     }
     $evaluations = new Evaluations();
     $this->_requireEvaluation($evaluations, $instanceID, $candidateID);
-    /* One-way: there is no unlock. */
-    if (!$evaluations->isLocked($instanceID))
+    /* IBC: the same dialog locks and unlocks. */
+    $unlock = (isset($_POST['lockAction']) && $_POST['lockAction'] === 'unlock');
+    if ($unlock)
+    {
+        if ($evaluations->isLocked($instanceID))
+        {
+            $evaluations->setLocked($instanceID, 0, $this->_userID);
+            if ($this->isChecked('logActivity', $_POST))
+            {
+                $activityEntries = new ActivityEntries();
+                $activityEntries->add(
+                    $candidateID,
+                    DATA_ITEM_CANDIDATE,
+                    400,
+                    'Unlocked an evaluation.',
+                    $this->_userID
+                );
+            }
+        }
+    }
+    else if (!$evaluations->isLocked($instanceID))
     {
         $evaluations->setLocked($instanceID, 1, $this->_userID);
         if ($this->isChecked('logActivity', $_POST))
@@ -4642,7 +4646,6 @@ private function onSetFinalOpinion()
             $pipelines->setStatus(
                 $candidateID, $regardingID, $statusID, $email, $customMessage
             );
- $this->_autoLockEvaluationsForStatus($candidateID, $regardingID, $statusID);
             /* If status = placed, and open positions > 0, reduce number of open positions by one. */
             if ($statusID == PIPELINE_STATUS_PLACED && is_numeric($data['openingsAvailable']) && $data['openingsAvailable'] > 0)
             {
