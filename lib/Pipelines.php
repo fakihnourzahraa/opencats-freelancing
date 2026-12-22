@@ -956,10 +956,18 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
     {
         $fieldDateFormat = $_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY;
         $fieldValue = DateUtility::convert('-', $fieldValue, $fieldDateFormat, DATE_FORMAT_YYYYMMDD);
-        $valDateFormat = $valuesAreLocaleFormatted
-            ? ($_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY)
-            : DATE_FORMAT_MMDDYY;
-        $val = DateUtility::convert('-', $val, $valDateFormat, DATE_FORMAT_YYYYMMDD);
+        /* IBC: a typed YYYY-MM-DD is accepted whatever the user's setting. */
+        if (preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val)))
+        {
+            $valDateFormat = DATE_FORMAT_YYYYMMDD;
+        }
+        else
+        {
+            $valDateFormat = $valuesAreLocaleFormatted
+                ? ($_SESSION['CATS']->isDateDMY() ? DATE_FORMAT_DDMMYY : DATE_FORMAT_MMDDYY)
+                : DATE_FORMAT_MMDDYY;
+        }
+        $val = DateUtility::convert('-', trim($val), $valDateFormat, DATE_FORMAT_YYYYMMDD);
         switch ($op) {
             case '==':  return $fieldValue == $val;
             case '=d>': return $fieldValue >= $val;
@@ -972,7 +980,10 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
     {
         if ($fieldValue === '' || $fieldValue === null) return false;
         $fieldDate = DateTime::createFromFormat('m-d-y', $fieldValue);
-        $valDate   = DateTime::createFromFormat('m-d-y', $val);
+        /* IBC: also accept a typed YYYY-MM-DD. */
+        $valDate   = preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', trim($val))
+            ? DateTime::createFromFormat('Y-m-d', trim($val))
+            : DateTime::createFromFormat('m-d-y', $val);
         if (!$fieldDate || !$valDate) return true;
         return $op === '=d>' ? $fieldDate >= $valDate : $fieldDate <= $valDate;
     }

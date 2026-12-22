@@ -1271,6 +1271,33 @@ $counterFilters = 0;
      * expression <= to". Either bound may be empty. Dates are read in the
      * user's date format, like the other date filters.
      */
+    /**
+     * IBC: SQL for a date typed into a filter box. Accepts the user's own
+     * format (DD-MM-YY or MM-DD-YY, with a 2- or 4-digit year) and also
+     * YYYY-MM-DD, whatever the user's setting.
+     *
+     * @param string date as typed
+     * @param DatabaseConnection
+     * @return string SQL expression giving a DATE
+     */
+    private function _filterDateSQL($date, $db)
+    {
+        $date = trim((string) $date);
+
+        if (preg_match('/^\d{4}-\d{1,2}-\d{1,2}$/', $date))
+        {
+            $format = '%Y-%m-%d';
+        }
+        else
+        {
+            $parts = explode('-', $date);
+            $year  = (count($parts) === 3 && strlen(trim($parts[2])) === 4) ? '%Y' : '%y';
+            $format = $_SESSION['CATS']->isDateDMY() ? ('%d-%m-' . $year) : ('%m-%d-' . $year);
+        }
+
+        return 'STR_TO_DATE(' . $db->makeQueryString($date) . ', \'' . $format . '\')';
+    }
+
     private function _getBetweenSQL($expression, $bounds, $isDateColumn, $db)
     {
         $from = isset($bounds[0]) ? trim($bounds[0]) : '';
@@ -1279,14 +1306,13 @@ $counterFilters = 0;
 
         if ($isDateColumn)
         {
-            $dateSQLFormat = $_SESSION['CATS']->isDateDMY() ? '%d-%m-%y' : '%m-%d-%y';
             if ($from !== '')
             {
-                $parts[] = 'DATE(' . $expression . ') >= STR_TO_DATE(' . $db->makeQueryString($from) . ', \'' . $dateSQLFormat . '\')';
+                $parts[] = 'DATE(' . $expression . ') >= ' . $this->_filterDateSQL($from, $db);
             }
             if ($to !== '')
             {
-                $parts[] = 'DATE(' . $expression . ') <= STR_TO_DATE(' . $db->makeQueryString($to) . ', \'' . $dateSQLFormat . '\')';
+                $parts[] = 'DATE(' . $expression . ') <= ' . $this->_filterDateSQL($to, $db);
             }
         }
         else
@@ -1448,16 +1474,15 @@ $counterFilters = 0;
 
                         if ($isDateColumn)
                         {
-                            $dateSQLFormat = $_SESSION['CATS']->isDateDMY() ? '%d-%m-%y' : '%m-%d-%y';
 
                             if (isset($this->_classColumns[$columnName]['filter']))
                             {
-                                $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') = STR_TO_DATE(' . $db->makeQueryString($argument) . ', \'' . $dateSQLFormat . '\') ';
+                                $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') = ' . $this->_filterDateSQL($argument, $db) . ' ';
                             }
 
                             if (isset($this->_classColumns[$columnName]['filterHaving']))
                             {
-                                $havingSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filterHaving'] . ') = STR_TO_DATE(' . $db->makeQueryString($argument) . ', \'' . $dateSQLFormat . '\') ';
+                                $havingSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filterHaving'] . ') = ' . $this->_filterDateSQL($argument, $db) . ' ';
                             }
                         }
                         else if (isset($this->_classColumns[$columnName]['filterInList']) && $this->_classColumns[$columnName]['filterInList'] == true)
@@ -1644,16 +1669,14 @@ $counterFilters = 0;
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
-                            $dateSQLFormat = $_SESSION['CATS']->isDateDMY() ? '%d-%m-%y' : '%m-%d-%y';
-                            $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') <= STR_TO_DATE(' . $db->makeQueryString($argument) . ', \'' . $dateSQLFormat . '\') ';
+                            $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') <= ' . $this->_filterDateSQL($argument, $db) . ' ';
                         }
                     }
                     if (strpos($data, '=d>') !== false)
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
-                            $dateSQLFormat = $_SESSION['CATS']->isDateDMY() ? '%d-%m-%y' : '%m-%d-%y';
-                            $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') >= STR_TO_DATE(' . $db->makeQueryString($argument) . ', \'' . $dateSQLFormat . '\') ';
+                            $whereSQL_or[] = 'DATE(' . $this->_classColumns[$columnName]['filter'] . ') >= ' . $this->_filterDateSQL($argument, $db) . ' ';
                         }
                     }
                 }

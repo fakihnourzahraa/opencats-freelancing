@@ -614,7 +614,7 @@ filter.DateRangeFilter.prototype.render = function() {
     var singleInput = this.createElement("input", {
         id: this.filterAreaID + this.filterCounter + "value",
         className: "inputbox", type: "text",
-        placeholder: ph, style: "width: 80px;"
+        placeholder: ph, title: ph + " or YYYY-MM-DD", style: "width: 80px;"
     });
     filterDiv.appendChild(singleInput);
 
@@ -625,12 +625,12 @@ filter.DateRangeFilter.prototype.render = function() {
     var fromInput = this.createElement("input", {
         id: this.filterAreaID + this.filterCounter + "from",
         className: "inputbox", type: "text",
-        placeholder: ph, style: "width: 80px;"
+        placeholder: ph, title: ph + " or YYYY-MM-DD", style: "width: 80px;"
     });
     var toInput = this.createElement("input", {
         id: this.filterAreaID + this.filterCounter + "to",
         className: "inputbox", type: "text",
-        placeholder: ph, style: "width: 80px;"
+        placeholder: ph, title: ph + " or YYYY-MM-DD", style: "width: 80px;"
     });
     rangeSpan.appendChild(this.createElement("span", { innerHTML: " " }));
     rangeSpan.appendChild(fromInput);
