@@ -2152,6 +2152,10 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerWidth'   => 140,
                                      'exportable' => false,
                                      'filterHaving'  => 'lastStatus',
+                                     /* IBC: "contains" searches the status name only -
+                                      * the text between the link's last '>' and '</a>' -
+                                      * not the URL or the job order title around it. */
+                                     'filterHavingContains' => 'SUBSTRING_INDEX(SUBSTRING_INDEX(lastStatus, \'</a>\', 1), \'>\', -1)',
                                      'filterTypes'   => '=in=~'),
 
             'Recent Status (Extended)' => array('select'  => '(

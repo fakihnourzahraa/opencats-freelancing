@@ -1298,6 +1298,19 @@ $counterFilters = 0;
         return 'STR_TO_DATE(' . $db->makeQueryString($date) . ', \'' . $format . '\')';
     }
 
+    /**
+     * IBC: "<expression> <op> <number>" for the number filters, leaving out
+     * rows with nothing entered. MySQL would otherwise read a blank as 0,
+     * so "Current Pay is greater than 0" matched everyone with no pay.
+     * Blanks are found with "is empty" instead. Compares as text first so
+     * a real 0 in a numeric column still counts.
+     */
+    private function _numberCompareSQL($expression, $op, $argument, $db)
+    {
+        return '(CAST(' . $expression . ' AS CHAR) <> \'\' AND '
+            . $expression . ' ' . $op . ' ' . $db->makeQueryDouble($argument) . ') ';
+    }
+
     private function _getBetweenSQL($expression, $bounds, $isDateColumn, $db)
     {
         $from = isset($bounds[0]) ? trim($bounds[0]) : '';
@@ -1324,6 +1337,11 @@ $counterFilters = 0;
             if ($to !== '')
             {
                 $parts[] = $expression . ' <= ' . $db->makeQueryDouble($to);
+            }
+            /* IBC: a blank is not "between" anything (see _numberCompareSQL()). */
+            if (!empty($parts))
+            {
+                array_unshift($parts, 'CAST(' . $expression . ' AS CHAR) <> \'\'');
             }
         }
 
@@ -1524,7 +1542,15 @@ $counterFilters = 0;
                             $whereSQL_or[] = $this->_classColumns[$columnName]['filter'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
                         }
 
-                        if (isset($this->_classColumns[$columnName]['filterHaving']))
+                        /* IBC: a column whose HAVING value is markup (e.g. the
+                         * Status link) can name the visible text to search in
+                         * 'filterHavingContains', so "contains" doesn't match
+                         * the hidden URL or title attribute. */
+                        if (isset($this->_classColumns[$columnName]['filterHavingContains']))
+                        {
+                            $havingSQL_or[] = $this->_classColumns[$columnName]['filterHavingContains'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
+                        }
+                        else if (isset($this->_classColumns[$columnName]['filterHaving']))
                         {
                             $havingSQL_or[] = $this->_classColumns[$columnName]['filterHaving'] . ' LIKE ' . $db->makeQueryString('%' . $argument . '%') .' ';
                         }
@@ -1559,12 +1585,12 @@ $counterFilters = 0;
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
-                            $whereSQL_or[] = $this->_classColumns[$columnName]['filter'] . ' <= ' . $db->makeQueryDouble($argument) .' ';
+                            $whereSQL_or[] = $this->_numberCompareSQL($this->_classColumns[$columnName]['filter'], '<=', $argument, $db);
                         }
 
                         if (isset($this->_classColumns[$columnName]['filterHaving']))
                         {
-                            $havingSQL_or[] = $this->_classColumns[$columnName]['filterHaving'] . ' <= ' . $db->makeQueryDouble($argument)  .' ';
+                            $havingSQL_or[] = $this->_numberCompareSQL($this->_classColumns[$columnName]['filterHaving'], '<=', $argument, $db);
                         }
                     }
 
@@ -1573,12 +1599,12 @@ $counterFilters = 0;
                     {
                         if (isset($this->_classColumns[$columnName]['filter']))
                         {
-                            $whereSQL_or[] = $this->_classColumns[$columnName]['filter'] . ' >= ' . $db->makeQueryDouble($argument) .' ';
+                            $whereSQL_or[] = $this->_numberCompareSQL($this->_classColumns[$columnName]['filter'], '>=', $argument, $db);
                         }
 
                         if (isset($this->_classColumns[$columnName]['filterHaving']))
                         {
-                            $havingSQL_or[] = $this->_classColumns[$columnName]['filterHaving'] . ' >= ' . $db->makeQueryDouble($argument)  .' ';
+                            $havingSQL_or[] = $this->_numberCompareSQL($this->_classColumns[$columnName]['filterHaving'], '>=', $argument, $db);
                         }
                     }
 

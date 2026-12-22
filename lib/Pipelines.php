@@ -995,8 +995,11 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
         case '==': return $fieldValue == $val;
         case '=~': return strpos($fieldValue, $val) !== false;
         /* IBC: numbers compare as numbers (as strings, "10" < "9"). */
-        case '=>':  return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue >= (float) $val : $fieldValue >= $val;
-        case '=<':  return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue <= (float) $val : $fieldValue <= $val;
+        /* IBC: a blank is not greater or less than anything (use "is empty"). */
+        case '=>':  if (trim((string) $fieldValue) === '') return false;
+                    return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue >= (float) $val : $fieldValue >= $val;
+        case '=<':  if (trim((string) $fieldValue) === '') return false;
+                    return (is_numeric($fieldValue) && is_numeric($val)) ? (float) $fieldValue <= (float) $val : $fieldValue <= $val;
         case '=e': return $fieldValue === '' || $fieldValue === null;
         default:    return true;
     }
