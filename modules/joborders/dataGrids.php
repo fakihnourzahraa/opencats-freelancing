@@ -143,7 +143,6 @@ class PipelineCandidatesDataGrid extends CandidatesDataGrid
     public function __construct($parameters, $misc)
     {
   $this->_pipelineJobOrderID = is_numeric($misc) ? (int) $misc : null;
-        /* Pager configuration. */
         $this->_tableWidth = new Width(100, '%');
         $this->_defaultAlphabeticalSortBy = 'lastName';
         $this->ajaxMode = false;
@@ -166,7 +165,7 @@ class PipelineCandidatesDataGrid extends CandidatesDataGrid
         );
         parent::__construct(
             'joborders:PipelineCandidatesDataGrid',
-             $parameters, 0   // always 0 — preserves existing instance name/md5
+             $parameters, 0   
         );
         $this->_classColumns['Added'] = array(
             'pagerWidth'  => 60,
@@ -211,7 +210,7 @@ class PipelineExportDataGrid extends PipelineCandidatesDataGrid
         foreach ($visibleCols as $pipelineKey)
         {
             if (!isset(self::$_pipelineColMap[$pipelineKey]))
-                continue; // match, addedByAbbrName, lastActivity, action have no DataGrid equivalent
+                continue; 
             $dgColName = self::$_pipelineColMap[$pipelineKey];
             if (!isset($this->_classColumns[$dgColName]))
                 continue;
