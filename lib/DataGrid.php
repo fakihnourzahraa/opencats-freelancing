@@ -2732,6 +2732,28 @@ $counterFilters = 0;
     }
 
     /**
+     * Same as getInnerActionAreaItem(), for actions that return a file: the
+     * file downloads without leaving the page, and a message from the server
+     * shows as a popup (downloadCSV() in js/dataGrid.js).
+     *
+     * @param string action title
+     * @param string action URL
+     * @return string generated HTML
+     */
+    public function getInnerActionAreaItemDownload($actionTitle, $actionURL)
+    {
+        $html = $this->getInnerActionAreaItem($actionTitle, $actionURL);
+
+        /* "Selected" */
+        $html = preg_replace(
+            '/window\.location\.href=(\'[^\']*\' \+ serializeArray\(\w+\))/', 'downloadCSV($1)', $html
+        );
+
+        /* "All" */
+        return str_replace('">All</a>', '" onclick="downloadCSV(this.href); return false;">All</a>', $html);
+    }
+
+    /**
      * Returns HTML to render a POST action under the action menu.
      *
      * @param string action title

@@ -688,7 +688,7 @@ document.addEventListener('click', pipelineColumnBox_close);
                 function exportFromPipeline() {
                     var ids = getSelected_candidates();
                     if (ids.length > 0) {
-                        window.location.href = '<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipeline&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&candidateIDs=' + (serializeArray(ids));
+                        downloadCSV('<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipeline&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&candidateIDs=' + (serializeArray(ids)));
                     } else {
                         alert('No data selected');
                     }
@@ -697,13 +697,13 @@ document.addEventListener('click', pipelineColumnBox_close);
                 function exportAllFromPipeline() {
                     var filterAreaEl = document.getElementById(pipelineDataGridFilterID);
                     var filterString = filterAreaEl ? filterAreaEl.value : '';
-                    window.location.href = '<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipeline&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&exportAll=1&filterString=' + encodeURIComponent(filterString);
+                    downloadCSV('<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipeline&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&exportAll=1&filterString=' + encodeURIComponent(filterString));
                 }
 
                 function exportEvaluationsFromPipeline() {
                     var ids = getSelected_candidates();
                     if (ids.length > 0) {
-                        window.location.href = '<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipelineEvaluations&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&candidateIDs=' + (serializeArray(ids));
+                        downloadCSV('<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipelineEvaluations&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&candidateIDs=' + (serializeArray(ids)));
                     } else {
                         alert('No data selected');
                     }
@@ -712,7 +712,7 @@ document.addEventListener('click', pipelineColumnBox_close);
                 function exportAllEvaluationsFromPipeline() {
                     var filterAreaEl = document.getElementById(pipelineDataGridFilterID);
                     var filterString = filterAreaEl ? filterAreaEl.value : '';
-                    window.location.href = '<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipelineEvaluations&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&exportAll=1&filterString=' + encodeURIComponent(filterString);
+                    downloadCSV('<?php echo(CATSUtility::getIndexName()); ?>?m=joborders&a=exportPipelineEvaluations&jobOrderID=<?php echo($this->data['jobOrderID']); ?>&exportAll=1&filterString=' + encodeURIComponent(filterString));
                 }
                 </script>
                 <?php endif; ?>

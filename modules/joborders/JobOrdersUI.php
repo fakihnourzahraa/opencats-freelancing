@@ -376,20 +376,7 @@ class JobOrdersUI extends UserInterface
             $row['addedByFirstName'], $row['addedByLastName'], LAST_NAME_MAXLEN
         );
     }
-    /* Merge extra field values into rows */
-    $allCandidateIDs = array_map(function($r) { return $r['candidateID']; }, $pipelinesRS);
-    $extraFieldsByCandidate = $pipelines->getExtraFieldsForPipelineCandidates($allCandidateIDs);
-    foreach ($pipelinesRS as $idx => $row)
-    {
-        $cid = $row['candidateID'];
-        if (isset($extraFieldsByCandidate[$cid]))
-        {
-            foreach ($extraFieldsByCandidate[$cid] as $fieldName => $value)
-            {
-                $pipelinesRS[$idx][$fieldName] = $value;
-            }
-        }
-    }
+    $pipelinesRS = $this->_addExtraFieldValues($pipelines, $pipelinesRS);
 
 if ($exportAll)
     {
@@ -1393,6 +1380,7 @@ $this->_template->display('./modules/joborders/Show.tpl');
     if ($exportAll)
     {
         $filterString = isset($_GET['filterString']) ? urldecode($_GET['filterString']) : '';
+        $pipelinesRS  = $this->_addExtraFieldValues($pipelines, $pipelinesRS);
         $pipelinesRS  = $pipelines->filterPipelineRows($pipelinesRS, $filterString, $this->_pipelineColumnMap());
         if (empty($pipelinesRS))
         {
@@ -1497,6 +1485,26 @@ $this->_template->display('./modules/joborders/Show.tpl');
         $this->_template->assign('jobOrderID', $jobOrderID);
         $this->_template->display('./modules/joborders/ConsiderSearchModal.tpl');
     }
+
+/* Adds each candidate's extra fields (Interview Stage, Career Level...) to
+ * the pipeline rows. Both exports need them, because the filters can use them. */
+private function _addExtraFieldValues($pipelines, $pipelinesRS)
+{
+    $candidateIDs = array_map(function($row) { return $row['candidateID']; }, $pipelinesRS);
+    $extraFieldsByCandidate = $pipelines->getExtraFieldsForPipelineCandidates($candidateIDs);
+    foreach ($pipelinesRS as $idx => $row)
+    {
+        $candidateID = $row['candidateID'];
+        if (isset($extraFieldsByCandidate[$candidateID]))
+        {
+            foreach ($extraFieldsByCandidate[$candidateID] as $fieldName => $value)
+            {
+                $pipelinesRS[$idx][$fieldName] = $value;
+            }
+        }
+    }
+    return $pipelinesRS;
+}
 
      /* Shared by exportPipeline() and exportPipelineEvaluations() so this map
    can't drift into two different copies again — that's what caused the

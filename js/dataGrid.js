@@ -715,6 +715,42 @@ function dataGridNoSelected()
     alert ("You have not selected any items!");
 }
 
+/* Downloads an export without leaving the page. If the server answers with a
+ * message instead of a file ("No matching candidates."), it shows as a popup. */
+function downloadCSV(url)
+{
+    fetch(url, { credentials: 'same-origin' }).then(function (response)
+    {
+        var disposition = response.headers.get('Content-Disposition') || '';
+
+        if (disposition.indexOf('attachment') === -1)
+        {
+            return response.text().then(function (text)
+            {
+                /* A whole page (signed out, no permission) can't be shown in a popup. */
+                var isMessage = (text.indexOf('<') === -1 && text.replace(/\s/g, '') !== '');
+                alert(isMessage ? text : 'Export failed. Please refresh the page and try again.');
+            });
+        }
+
+        return response.blob().then(function (blob)
+        {
+            var match = disposition.match(/filename="([^"]+)"/);
+            var blobURL = window.URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = blobURL;
+            link.download = match ? match[1] : 'export.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function () { window.URL.revokeObjectURL(blobURL); }, 1000);
+        });
+    }).catch(function ()
+    {
+        alert('Export failed. Please try again.');
+    });
+}
+
 /* Mouse handler hooks. */
 document.onmouseup = handleMouseUp;
 document.onmousedown = handleMouseDown;

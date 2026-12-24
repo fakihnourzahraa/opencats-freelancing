@@ -954,6 +954,13 @@ public function filterPipelineRows($pipelinesRS, $filterString, $columnMap, $val
         $val = strtolower(urldecode(substr($filterItem, $eqPos + strlen($op))));
         $col = isset($columnMap[$col]) ? $columnMap[$col] : $col;
 
+        /* "Is between" with both boxes cleared ("~") filters nothing, the
+         * same as on the candidates list. */
+        if ($op === '=bt' && trim($val, " ~") === '')
+        {
+            continue;
+        }
+
         $groups[$col][] = array(
             'col'    => $col,
             'op'     => $op,
