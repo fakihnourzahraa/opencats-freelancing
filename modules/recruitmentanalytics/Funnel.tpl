@@ -31,8 +31,8 @@
                     </div>
                     <div class="small text-body-secondary">
                         Overall Acceptance Rate
-                        (<?php echo((int) $this->overallAcceptanceRate['placedCount']); ?> placed of
-                        <?php echo((int) $this->overallAcceptanceRate['candidatesCount']); ?> candidates)
+                        (<?php echo((int) $this->overallAcceptanceRate['acceptedCount']); ?> accepted of
+                        <?php echo((int) $this->overallAcceptanceRate['movedCount']); ?> with stage changes)
                     </div>
                 </div></div>
             </div>
@@ -43,8 +43,8 @@
                     </div>
                     <div class="small text-body-secondary">
                         Offer Acceptance Rate
-                        (<?php echo((int) $this->offerAcceptanceRate['placedCount']); ?> placed,
-                        <?php echo((int) $this->offerAcceptanceRate['declinedCount']); ?> declined)
+                        (<?php echo((int) $this->offerAcceptanceRate['acceptedCount']); ?> accepted of
+                        <?php echo((int) $this->offerAcceptanceRate['offerCount']); ?> offers)
                     </div>
                 </div></div>
             </div>
@@ -399,7 +399,7 @@
                     <div class="card-header py-1 px-2 fw-semibold">Source of Hire</div>
                     <div class="card-body p-2">
                         <?php if (!count($this->sourceOfHire)): ?>
-                            <p class="small mb-0">No placed candidates yet.</p>
+                            <p class="small mb-0">No accepted offers yet.</p>
                         <?php else: ?>
                         <table class="table table-sm table-striped mb-0">
                             <thead>
@@ -426,9 +426,9 @@
 
             <div class="col-lg-4">
                 <div class="card h-100">
-                    <div class="card-header py-1 px-2 fw-semibold">Funnel Effectiveness</div>
+                    <div class="card-header py-1 px-2 fw-semibold">Funnel Conversion</div>
                     <div class="card-body p-2">
-                        <?php if (!count($this->funnelEffectiveness)): ?>
+                        <?php if (!count($this->funnelConversion)): ?>
                             <p class="small mb-0">No funnel data yet.</p>
                         <?php else: ?>
                         <table class="table table-sm table-striped mb-0">
@@ -440,7 +440,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($this->funnelEffectiveness as $data): ?>
+                                <?php foreach ($this->funnelConversion as $data): ?>
                                 <tr>
                                     <td><?php echo(htmlspecialchars($data['stage'])); ?></td>
                                     <td class="text-end"><?php echo((int) $data['count']); ?></td>

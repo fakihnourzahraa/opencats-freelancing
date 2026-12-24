@@ -906,12 +906,14 @@
         <br /><input type="button" id="saveAllButton" value="Save All" class="button" style="margin-top:6px;"
                      onclick="saveAllEvaluators();" />
     <?php endif; ?>
+    <?php if ($this->getUserAccessLevel('export') >= ACCESS_LEVEL_SA): ?>
     <br /><a href="<?php echo Template::escapeUrl(CATSUtility::getIndexName()
         . '?m=candidates&a=evaluationExport&candidateID=' . $this->candidateID
         . '&instanceID=' . $this->instanceID); ?>"
        style="margin-top:6px; display:inline-block;">
         Export to CSV
     </a>
+    <?php endif; ?>
 <?php endif; ?>
                 </td>
             </tr>

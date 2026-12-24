@@ -69,8 +69,8 @@
         </table>
 
         <p class="note">
-            Locking makes this evaluation read-only. Nothing on it can be added,
-            renamed or deleted until it is unlocked again.
+            Locking makes this evaluation read-only. Its contents can't be
+            changed until it is unlocked again.
         </p>
 
         <input type="submit" class="button" value="Lock"

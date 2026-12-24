@@ -84,7 +84,7 @@ class RecruitmentAnalyticsUI extends UserInterface
 
         $operationalMetrics = $recruitmentAnalytics->getOperationalMetrics($filterString, $dates);
         $applicationsByRole = $recruitmentAnalytics->getApplicationsByRole($filterString, $dates);
-        $funnelEffectiveness = $recruitmentAnalytics->getFunnelEffectiveness($filterString, $dates);
+        $funnelConversion = $recruitmentAnalytics->getFunnelConversion($filterString, $dates);
 
         $this->_template->assign('active', $this);
         $this->_template->assign('jobOrderID', $jobOrderID);
@@ -95,7 +95,7 @@ class RecruitmentAnalyticsUI extends UserInterface
         $this->_template->assign('overallAcceptanceRate', $operationalMetrics['overallAcceptanceRate']);
         $this->_template->assign('offerAcceptanceRate', $operationalMetrics['offerAcceptanceRate']);
         $this->_template->assign('sourceOfHire', $operationalMetrics['sourceOfHire']);
-        $this->_template->assign('funnelEffectiveness', $funnelEffectiveness);
+        $this->_template->assign('funnelConversion', $funnelConversion);
         $this->_template->assign('applicationsByRole', $applicationsByRole);
         $this->_template->assign('filterOptions', $filterOptions);
         $this->_template->assign('selectedFilters', $this->getSelectedFilterValues($companyID, $jobOrderID, $dates));

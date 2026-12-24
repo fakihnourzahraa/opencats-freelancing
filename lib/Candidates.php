@@ -1623,18 +1623,21 @@ class Candidates
             );
         }
 
-        if (!empty($rs['dateAvailable']))
+        /* The date arrives in the site's own display format (day first or
+         * month first), so it has to be read in that format. */
+        $dateFormat = $_SESSION['CATS']->isDateDMY()
+            ? DATE_FORMAT_DDMMYY
+            : DATE_FORMAT_MMDDYY;
+
+        if (!empty($rs['dateAvailable']) &&
+            DateUtility::validate('-', $rs['dateAvailable'], $dateFormat))
         {
-            $dateParts = explode('-', $rs['dateAvailable']);
+            $dateAvailable = DateUtility::convert(
+                '-', $rs['dateAvailable'], $dateFormat, DATE_FORMAT_YYYYMMDD
+            ) . ' 00:00:00';
 
-            if (count($dateParts) == 3)
-            {
-                $dateAvailable = '20' . $dateParts[2] . '-' .
-                $dateParts[0] . '-' . $dateParts[1] . ' 00:00:00';
-
-                $updates[] = 'date_available = ' .
-                $this->_db->makeQueryString($dateAvailable);
-            }
+            $updates[] = 'date_available = ' .
+            $this->_db->makeQueryString($dateAvailable);
         }
 
         $sql = sprintf(
@@ -2251,6 +2254,7 @@ class CandidatesDataGrid extends DataGrid
                                      'pagerOptional' => false,
                                      'filterable' => true,
                                      'exportable' => false,
+                                     'filter'       => 'saved_list_entry.date_created',
                                     'filterTypes'  => '=d>=d<=='),
 
             'OwnerID' =>       array('select'    => '',

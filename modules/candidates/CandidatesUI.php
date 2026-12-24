@@ -189,7 +189,7 @@ case 'evaluate':
                 }
                 break;
             case 'evaluationExport':
-                if ($this->getUserAccessLevel('candidates.edit') < ACCESS_LEVEL_EDIT)
+                if ($this->getUserAccessLevel('export') < ACCESS_LEVEL_SA)
                 {
                     CommonErrors::fatal(COMMONERROR_PERMISSION, $this, 'Invalid user level for action.');
                 }

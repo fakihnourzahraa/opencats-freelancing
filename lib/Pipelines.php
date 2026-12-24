@@ -1011,6 +1011,13 @@ private function pipelineRowMatches($row, $col, $op, $val, $isDateColumn, $value
 
     if ($isDateColumn)
     {
+        /* "Is empty" first: a blank date is not a valid date, so the checks
+         * below would reject it. 00-00-00 is how an unset date can be shown. */
+        if ($op === '=e')
+        {
+            return in_array(trim((string) $fieldValue), array('', '00-00-00', '0000-00-00'), true);
+        }
+
         if ($this->isExtraFieldDateColumn($col))
         {
             /* Stored month first, but not always the same way (07-02-26,

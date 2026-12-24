@@ -18,15 +18,17 @@ class RecruitmentAnalytics
 {
     private $_db;
 
-    /* Keyed by the reporting period, since the hire events depend on it. */
-    private $_hireEventRowsCache = array();
+    private $_pipelineRowsCache = null;
 
     const INTERVIEW_STAGE_FIELD_NAME = 'Interview Stage';
     const CAREER_LEVEL_FIELD_NAME = 'Career Level';
 
-
-    const PIPELINE_STATUS_PLACED = 800;
-    const PIPELINE_STATUS_CLIENT_DECLINED = 700;
+    /* Interview Stage options the offer figures depend on (compared without
+     * upper / lower case). 'Job Offerred' is how the option is spelled in
+     * the settings; the correct spelling works too if it is ever fixed. */
+    const STAGES_OFFERED = array('job offerred', 'job offered');
+    const STAGES_REFUSED = array('job offer refused');
+    const STAGES_ACCEPTED = array('job offer accepted');
 
 
     /* Columns the pipeline filter string may use. Date filters are not in
@@ -356,7 +358,7 @@ class RecruitmentAnalytics
         }
 
         $filteredRows = $this->filterRows(
-            $this->getHireEventRows($dates),
+            $this->getPipelineRows(),
             $filterString,
             $dates
         );
@@ -544,30 +546,16 @@ class RecruitmentAnalytics
     }
 
     /**
-     * One row per pipeline (candidate + job order). hireStatusToID /
-     * hireDate hold the pipeline's last Placed or Client Declined status
-     * change, taken from the status history, so offer results are based
-     * on pipeline status. With a reporting period, only a change made
-     * during the period counts.
+     * One row per pipeline (candidate + job order). Used for the filters,
+     * the Candidates card and Applications by Role. Offers and hires do not
+     * come from here: they come from Interview Stage, see getLatestStages().
      */
-    private function getHireEventRows($dates)
+    private function getPipelineRows()
     {
-        $cacheKey = $dates['periodFrom'] . '|' . $dates['periodTo'];
-
-        if (isset($this->_hireEventRowsCache[$cacheKey]))
+        if ($this->_pipelineRowsCache !== null)
         {
-            return $this->_hireEventRowsCache[$cacheKey];
+            return $this->_pipelineRowsCache;
         }
-
-        $hireConditions = array_merge(
-            array(sprintf(
-                "status_to IN (%s, %s)",
-                $this->_db->makeQueryInteger(self::PIPELINE_STATUS_CLIENT_DECLINED),
-                $this->_db->makeQueryInteger(self::PIPELINE_STATUS_PLACED)
-            )),
-            $this->getPeriodConditions('date', $dates)
-        );
-        $hireWhere = implode(' AND ', $hireConditions);
 
         $sql = sprintf(
             "SELECT
@@ -576,7 +564,6 @@ class RecruitmentAnalytics
                 joborder.title AS jobOrderTitle,
                 joborder.company_id AS companyID,
                 company.name AS companyName,
-                UNIX_TIMESTAMP(candidate_joborder.date_created) AS dateCreatedInt,
                 DATE_FORMAT(
                     candidate_joborder.date_created, '%%Y-%%m-%%d %%H:%%i:%%s'
                 ) AS dateCreatedISO,
@@ -588,9 +575,7 @@ class RecruitmentAnalytics
                 DATE_FORMAT(
                     candidate.date_available, '%%Y-%%m-%%d'
                 ) AS dateAvailableISO,
-                career_level.value AS careerLevel,
-                hire_history.statusToID AS hireStatusToID,
-                UNIX_TIMESTAMP(hire_history.hireDate) AS hireDateInt
+                career_level.value AS careerLevel
              FROM
                 candidate_joborder
              INNER JOIN candidate
@@ -606,54 +591,117 @@ class RecruitmentAnalytics
              LEFT JOIN extra_field AS career_level
                 ON career_level.data_item_id = candidate.candidate_id
                 AND career_level.field_name = %s
-                AND career_level.data_item_type = %s
-             LEFT JOIN (
-                SELECT
-                    h1.candidate_id,
-                    h1.joborder_id,
-                    h1.status_to AS statusToID,
-                    h1.date AS hireDate
-                FROM
-                    candidate_joborder_status_history h1
-                INNER JOIN (
-                    SELECT
-                        candidate_id,
-                        joborder_id,
-                        MAX(candidate_joborder_status_history_id) AS lastHistoryID
-                    FROM
-                        candidate_joborder_status_history
-                    WHERE
-                        %s
-                    GROUP BY
-                        candidate_id, joborder_id
-                ) latest
-                    ON latest.lastHistoryID = h1.candidate_joborder_status_history_id
-             ) AS hire_history
-                ON hire_history.candidate_id = candidate_joborder.candidate_id
-                AND hire_history.joborder_id = candidate_joborder.joborder_id",
+                AND career_level.data_item_type = %s",
             $this->_db->makeQueryString(self::CAREER_LEVEL_FIELD_NAME),
-            $this->_db->makeQueryInteger(DATA_ITEM_CANDIDATE),
-            $hireWhere
+            $this->_db->makeQueryInteger(DATA_ITEM_CANDIDATE)
         );
 
-        $this->_hireEventRowsCache[$cacheKey] = $this->_db->getAllAssoc($sql);
+        $this->_pipelineRowsCache = $this->_db->getAllAssoc($sql);
 
-        return $this->_hireEventRowsCache[$cacheKey];
+        return $this->_pipelineRowsCache;
     }
 
     /**
-     * With a reporting period:
-     *   Candidates       candidates added to a pipeline during the period
-     *   Placed/declined  pipelines changed to Placed / Client Declined during
-     *                    the period (time to hire and source of hire use the
-     *                    same placements)
+     * Each candidate's latest Interview Stage within the reporting period,
+     * from the stage moves in extra_field_history. A candidate appears once,
+     * at the last stage they moved into during the period; without a period
+     * that is the last stage they ever moved into. Candidates with no move
+     * in the period are left out.
+     *
+     * Returns candidateID => array(
+     *     'stage'        latest stage in the period
+     *     'date'         when they moved into it
+     *     'firstDate'    their first recorded move ever, null if this is it
+     *     'source'       candidate source
+     * )
      */
+    private function getLatestStages($filterString, $dates)
+    {
+        $candidateIDs = $this->getFilteredCandidateIDs($filterString, $dates);
+
+        if ($candidateIDs !== null && empty($candidateIDs))
+        {
+            return array();
+        }
+
+        $candidateCondition = '';
+
+        if ($candidateIDs !== null)
+        {
+            $candidateCondition = sprintf(
+                "AND extra_field_history.data_item_id IN (%s)",
+                implode(',', array_map('intval', $candidateIDs))
+            );
+        }
+
+        /* Not limited to the period here: the first move is needed for the
+         * days to hire, even when it is before the period. */
+        $sql = sprintf(
+            "SELECT
+                extra_field_history.data_item_id AS candidateID,
+                extra_field_history.new_value AS newValue,
+                DATE_FORMAT(
+                    extra_field_history.set_date, '%%Y-%%m-%%d %%H:%%i:%%s'
+                ) AS setDate,
+                candidate.source AS source
+             FROM
+                extra_field_history
+             INNER JOIN candidate
+                ON candidate.candidate_id = extra_field_history.data_item_id
+             WHERE
+                extra_field_history.the_field = %s
+             AND
+                extra_field_history.data_item_type = %s
+             %s
+             ORDER BY
+                extra_field_history.data_item_id ASC,
+                extra_field_history.set_date ASC,
+                extra_field_history.extra_field_history_id ASC",
+            $this->_db->makeQueryString(self::INTERVIEW_STAGE_FIELD_NAME),
+            $this->_db->makeQueryInteger(DATA_ITEM_CANDIDATE),
+            $candidateCondition
+        );
+
+        $firstDates = array();
+        $latest = array();
+
+        foreach ($this->_db->getAllAssoc($sql) as $row)
+        {
+            $candidateID = (int) $row['candidateID'];
+            $isFirstMove = !isset($firstDates[$candidateID]);
+
+            if ($isFirstMove)
+            {
+                $firstDates[$candidateID] = $row['setDate'];
+            }
+
+            if (!$this->isInPeriod($row['setDate'], $dates))
+            {
+                continue;
+            }
+
+            $latest[$candidateID] = array(
+                'stage'     => urldecode(trim((string) $row['newValue'])),
+                'date'      => $row['setDate'],
+                'firstDate' => $isFirstMove ? null : $firstDates[$candidateID],
+                'source'    => $row['source']
+            );
+        }
+
+        return $latest;
+    }
+
+    private function isStageIn($stage, $stageNames)
+    {
+        return in_array(strtolower($stage), $stageNames, true);
+    }
+
     public function getOperationalMetrics($filterString = '', $dates = array())
     {
         $dates = $this->normalizeDates($dates);
 
         $filteredRows = $this->filterRows(
-            $this->getHireEventRows($dates),
+            $this->getPipelineRows(),
             $filterString,
             $dates
         );
@@ -667,41 +715,51 @@ class RecruitmentAnalytics
             }
         }
         $candidatesCount = count($candidateIDs);
+
+        $latestStages = $this->getLatestStages($filterString, $dates);
+        $movedCount = count($latestStages);
         $hiredDurations = array();
-        $placedCount = 0;
-        $declinedCount = 0;
+        $acceptedCount = 0;
+        $offerTotal = 0;
         $hiresBySource = array();
 
-        foreach ($filteredRows as $row)
+        foreach ($latestStages as $latest)
         {
-            if ((int) $row['hireStatusToID'] === self::PIPELINE_STATUS_PLACED)
+            if ($this->isStageIn($latest['stage'], self::STAGES_OFFERED) ||
+                $this->isStageIn($latest['stage'], self::STAGES_REFUSED))
             {
-                $placedCount++;
-
-                if (!empty($row['hireDateInt']) && !empty($row['dateCreatedInt']))
-                {
-                    $days = round(
-                        (($row['hireDateInt'] - $row['dateCreatedInt']) / 86400),
-                        1
-                    );
-                    $hiredDurations[] = $days;
-                }
-
-                $source = ($row['source'] !== null && $row['source'] !== '')
-                    ? $row['source']
-                    : 'Unknown';
-
-                if (!isset($hiresBySource[$source]))
-                {
-                    $hiresBySource[$source] = 0;
-                }
-
-                $hiresBySource[$source]++;
+                $offerTotal++;
+                continue;
             }
-            else if ((int) $row['hireStatusToID'] === self::PIPELINE_STATUS_CLIENT_DECLINED)
+
+            if (!$this->isStageIn($latest['stage'], self::STAGES_ACCEPTED))
             {
-                $declinedCount++;
+                continue;
             }
+
+            $offerTotal++;
+            $acceptedCount++;
+
+            /* Someone whose first recorded stage is the acceptance has no
+             * start date, so they count as hired but not in the average. */
+            if ($latest['firstDate'] !== null)
+            {
+                $hiredDurations[] = round(
+                    (strtotime($latest['date']) - strtotime($latest['firstDate'])) / 86400,
+                    1
+                );
+            }
+
+            $source = ($latest['source'] !== null && $latest['source'] !== '')
+                ? $latest['source']
+                : 'Unknown';
+
+            if (!isset($hiresBySource[$source]))
+            {
+                $hiresBySource[$source] = 0;
+            }
+
+            $hiresBySource[$source]++;
         }
 
         $averageDaysToHire = null;
@@ -715,26 +773,25 @@ class RecruitmentAnalytics
         }
 
         $offerAcceptanceRate = null;
-        $offerTotal = $placedCount + $declinedCount;
 
         if ($offerTotal > 0)
         {
-            $offerAcceptanceRate = round(($placedCount / $offerTotal) * 100, 1);
+            $offerAcceptanceRate = round(($acceptedCount / $offerTotal) * 100, 1);
         }
 
         $overallAcceptanceRate = null;
 
-        if ($candidatesCount > 0)
+        if ($movedCount > 0)
         {
-            $overallAcceptanceRate = round(($placedCount / $candidatesCount) * 100, 1);
+            $overallAcceptanceRate = round(($acceptedCount / $movedCount) * 100, 1);
         }
 
         $sourceOfHire = array();
 
         foreach ($hiresBySource as $source => $hiredCount)
         {
-            $percentOfHires = ($placedCount > 0)
-                ? round(($hiredCount / $placedCount) * 100, 1)
+            $percentOfHires = ($acceptedCount > 0)
+                ? round(($hiredCount / $acceptedCount) * 100, 1)
                 : null;
 
             $sourceOfHire[] = array(
@@ -748,17 +805,17 @@ class RecruitmentAnalytics
             'candidatesCount'        => $candidatesCount,
             'timeToHire'             => array(
                 'averageDays' => $averageDaysToHire,
-                'hiredCount'  => count($hiredDurations)
+                'hiredCount'  => $acceptedCount
             ),
             'overallAcceptanceRate'  => array(
-                'rate'            => $overallAcceptanceRate,
-                'placedCount'     => $placedCount,
-                'candidatesCount' => $candidatesCount
+                'rate'          => $overallAcceptanceRate,
+                'acceptedCount' => $acceptedCount,
+                'movedCount'    => $movedCount
             ),
             'offerAcceptanceRate'    => array(
                 'rate'          => $offerAcceptanceRate,
-                'placedCount'   => $placedCount,
-                'declinedCount' => $declinedCount
+                'acceptedCount' => $acceptedCount,
+                'offerCount'    => $offerTotal
             ),
             'sourceOfHire'           => $sourceOfHire
         );
@@ -774,7 +831,7 @@ class RecruitmentAnalytics
         $dates = $this->normalizeDates($dates);
 
         $filteredRows = $this->filterRows(
-            $this->getHireEventRows($dates),
+            $this->getPipelineRows(),
             $filterString,
             $dates
         );
@@ -821,7 +878,7 @@ class RecruitmentAnalytics
      */
     public function getFilterOptions($companyID = null)
     {
-        $rows = $this->getHireEventRows($this->normalizeDates(array()));
+        $rows = $this->getPipelineRows();
 
         $owners = array();
         $companies = array();
@@ -897,12 +954,6 @@ class RecruitmentAnalytics
         );
     }
 
-    /**
-     * Year > quarter > month shortcuts for the Date From / Date To filter,
-     * each with its first and last day as YYYY-MM-DD. They run from the
-     * year of the oldest recorded pipeline, stage change or status change
-     * up to the current month.
-     */
     private function getPeriodOptions()
     {
         $sql = sprintf(
@@ -968,21 +1019,33 @@ class RecruitmentAnalytics
         return $years;
     }
 
-    public function getFunnelEffectiveness($filterString = '', $dates = array())
+    /**
+     * The Funnel Conversion table. The count is how many people are at each
+     * stage: everyone once, at their latest stage within the period. The
+     * percentage is the funnel's (moves into this stage against moves into
+     * the stage before it), so it is not a ratio of the counts beside it.
+     */
+    public function getFunnelConversion($filterString = '', $dates = array())
     {
         $funnel = $this->getRecruitmentFunnelData($filterString, $dates);
-        $effectiveness = array();
+        $currentCounts = array_count_values(array_column(
+            $this->getLatestStages($filterString, $this->normalizeDates($dates)),
+            'stage'
+        ));
+        $conversion = array();
 
         foreach ($funnel as $stageRow)
         {
-            $effectiveness[] = array(
+            $conversion[] = array(
                 'stage'          => $stageRow['stage'],
-                'count'          => $stageRow['count'],
+                'count'          => isset($currentCounts[$stageRow['stage']])
+                    ? $currentCounts[$stageRow['stage']]
+                    : 0,
                 'conversionRate' => $stageRow['percentOfPrevious']
             );
         }
 
-        return $effectiveness;
+        return $conversion;
     }
 }
 

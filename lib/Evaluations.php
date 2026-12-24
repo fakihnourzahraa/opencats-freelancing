@@ -977,7 +977,7 @@ fputcsv($out, array('Name', $title));
 }
 public function writeStagePivotCSV($out, array $rows)
 {
-    $candidateStages = array();  // candidateName => scored stages
+    $candidateStages = array();  // evaluation instance ID => scored stages
     $stageOrder      = array();  // stage_name => true, preserves first-seen order
     $stageCriteria   = array();  // stage_name => [criteria_name => 'Name (score|text)']
     $stageWeights    = array();  // stage_name => weight (from first candidate that has it)
@@ -988,7 +988,7 @@ public function writeStagePivotCSV($out, array $rows)
         $stages  = $this->getFullEvaluation($r['instanceID']);
         $scoring = EvaluationScore::scoreEvaluation($stages);
 
-        $candidateStages[$r['candidateName']] = $scoring['stages'];
+        $candidateStages[$r['instanceID']] = $scoring['stages'];
 
         foreach ($scoring['stages'] as $stage)
         {
@@ -1046,7 +1046,7 @@ public function writeStagePivotCSV($out, array $rows)
             $candidateName = $r['candidateName'];
             $matchedStage  = null;
 
-            foreach ($candidateStages[$candidateName] as $stage)
+            foreach ($candidateStages[$r['instanceID']] as $stage)
             {
                 if ($stage['stage_name'] === $stageName)
                 {

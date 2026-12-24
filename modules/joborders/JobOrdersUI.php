@@ -1529,7 +1529,7 @@ private function _pipelineColumnMap()
         'Modified'         => 'dateModified',
         'Added'            => 'dateCreated',
         'Created'          => 'candidateDateCreated',
-        'Status'           => 'statusDescription',
+        'Status'           => 'status',
     );
     $extraFieldDefs = $pipelines->getExtraFieldDefinitions();
     if ($extraFieldDefs)
